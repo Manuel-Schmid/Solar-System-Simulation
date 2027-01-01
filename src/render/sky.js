@@ -19,10 +19,10 @@ export class Sky {
         this.group.matrixAutoUpdate = true;
         this.milkyWay = new Mesh(new SphereGeometry(R * 1.2, 48, 24), new ShaderMaterial({
             side: BackSide, depthTest: false, depthWrite: false,
-            uniforms: { uMap: { value: blank() }, uOn: { value: 0 }, uGrid: { value: 0 }, uTilt: { value: [Math.cos(OBLIQUITY), Math.sin(OBLIQUITY)] } },
+            uniforms: { uMap: { value: blank() }, uOn: { value: 0 }, uDim: { value: 1 }, uGrid: { value: 0 }, uTilt: { value: [Math.cos(OBLIQUITY), Math.sin(OBLIQUITY)] } },
             vertexShader: 'varying vec3 vD; void main() { vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
             fragmentShader: /* glsl */`
-uniform sampler2D uMap; uniform float uOn, uGrid; uniform vec2 uTilt; varying vec3 vD;
+uniform sampler2D uMap; uniform float uOn, uGrid, uDim; uniform vec2 uTilt; varying vec3 vD;
 float line(float v, float stepSize) { float x = v / stepSize, d = abs(fract(x - .5) - .5), w = fwidth(x); return w > .5 ? 0. : 1. - smoothstep(0., w * 1.4, d); }
 void main() {
     vec3 d = normalize(vD), e = vec3(d.x, -d.z, d.y);                       // scene -> ecliptic
@@ -30,15 +30,16 @@ void main() {
     float ra = atan(q.y, q.x), dec = asin(clamp(q.z, -1., 1.));
     vec2 uv = vec2(.5 - ra / 6.2831853, .5 + dec / 3.14159265);
     vec3 c = textureGrad(uMap, uv, dFdx(vec2(d.x, d.y)) * .2, dFdy(vec2(d.x, d.y)) * .2).rgb;
-    c = max(c - .012, 0.); c = mix(vec3(dot(c, vec3(.3, .5, .2))), c, 1.25) * .3;
+    c = max(c - .02, 0.); c *= .55 + 1.1 * dot(c, vec3(.33)); c = mix(vec3(dot(c, vec3(.3, .5, .2))), c, 1.25) * .3;
     vec3 g = vec3(.16, .3, .5) * (line(degrees(ra), 15.) * step(abs(dec), 1.45) + line(degrees(dec), 15.)) * .35;
     float ecl = degrees(asin(clamp(e.z, -1., 1.))), we = fwidth(ecl); g += vec3(.9, .6, .2) * (1. - smoothstep(0., we * 1.4, abs(ecl))) * .6;
-    gl_FragColor = vec4(c * uOn + g * uGrid, 1.);
+    gl_FragColor = vec4(c * uOn * uDim + g * uGrid, 1.);
 }`,
         }));
         this.milkyWay.renderOrder = -100;
         this.group.add(this.milkyWay);
         this.opacity = 0;
+        this.dim = 1; // daylight outshines the stars
         this.names = new Group();
         this.names.visible = false;
         this.group.add(this.names);
@@ -60,14 +61,15 @@ void main() {
         g.setAttribute('color', new BufferAttribute(col, 3));
         g.setAttribute('aMag', new BufferAttribute(mag, 1));
         this.stars = new Points(g, new ShaderMaterial({
-            transparent: true, depthTest: false, depthWrite: false, blending: AdditiveBlending, uniforms: { uPixel: { value: 1 } },
+            transparent: true, depthWrite: false, blending: AdditiveBlending, uniforms: { uPixel: { value: 1 }, uDim: { value: 1 } },
             vertexShader: /* glsl */`
-attribute float aMag; attribute vec3 color; uniform float uPixel; varying vec3 vC;
+attribute float aMag; attribute vec3 color; uniform float uPixel, uDim; varying vec3 vC;
 void main() {
     float flux = pow(10., -.4 * (aMag - 2.)); // brightness follows the real magnitude scale, slightly compressed
     float size = clamp(1.5 + 1.6 * pow(flux, .4), 1.5, 9.);
-    vC = mix(vec3(1.), color, 1.3) * min(pow(flux, .62) * .95 + .05, 6.) * (size < 2. ? .9 : 1.);
+    vC = mix(vec3(1.), color, 1.3) * min(pow(flux, .62) * .95 + .05, 6.) * (size < 2. ? .9 : 1.) * uDim;
     gl_PointSize = size * uPixel; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
+    gl_Position.z = gl_Position.w * .9999999; // behind everything else
 }`,
             fragmentShader: 'varying vec3 vC; void main() { float d = length(gl_PointCoord - .5) * 2.; float a = exp(-d * d * 3.5) * (1. - smoothstep(.8, 1., d)); gl_FragColor = vec4(max(vC, 0.) * a, 1.); }',
         }));
@@ -85,7 +87,7 @@ void main() {
         }
         const lg = new BufferGeometry();
         lg.setAttribute('position', new BufferAttribute(new Float32Array(seg), 3));
-        this.lines = new LineSegments(lg, new LineBasicMaterial({ color: '#5f8fd0', transparent: true, opacity: 0, depthTest: false, depthWrite: false, blending: AdditiveBlending }));
+        this.lines = new LineSegments(lg, new LineBasicMaterial({ color: '#5f8fd0', transparent: true, opacity: 0, depthWrite: false, blending: AdditiveBlending }));
         this.lines.renderOrder = -98;
         this.lines.visible = false;
         this.group.add(this.lines);
@@ -101,7 +103,7 @@ void main() {
             g.letterSpacing = '6px';
             g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#a9c8f5';
             g.fillText(name, 256, 34);
-            const sprite = new Sprite(new SpriteMaterial({ map: new CanvasTexture(canvas), transparent: true, opacity: 0.75, depthTest: false, depthWrite: false, sizeAttenuation: true }));
+            const sprite = new Sprite(new SpriteMaterial({ map: new CanvasTexture(canvas), transparent: true, opacity: 0.75, depthWrite: false, sizeAttenuation: true }));
             sprite.position.copy(dirToScene(raDecToEcliptic(ra, dec))).multiplyScalar(R);
             sprite.scale.set(R * 0.28, R * 0.035, 1);
             sprite.renderOrder = -97;
@@ -114,7 +116,9 @@ void main() {
         const u = this.milkyWay.material.uniforms, ease = Math.min(1, dt * 3);
         u.uOn.value += ((milkyWay ? 1 : 0) - u.uOn.value) * ease;
         u.uGrid.value += ((skyGrid ? 1 : 0) - u.uGrid.value) * ease;
+        u.uDim.value = this.dim;
         if (!this.lines) return;
+        this.stars.material.uniforms.uDim.value = this.dim;
         this.stars.material.uniforms.uPixel.value = pixelRatio;
         this.opacity += ((constellations ? 1 : 0) - this.opacity) * ease;
         this.lines.visible = this.names.visible = this.opacity > 0.01;

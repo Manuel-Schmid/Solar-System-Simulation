@@ -15,7 +15,7 @@ void main() {
 export const planetFragment = /* glsl */`
 #include <common>
 #include <logdepthbuf_pars_fragment>
-uniform sampler2D uMap; uniform vec3 uTint; uniform vec3 uPole; uniform float uTime, uRelief, uMapTexel, uNear;
+uniform sampler2D uMap; uniform vec3 uTint; uniform vec3 uPole; uniform float uTime, uRelief, uMapTexel, uNear, uGround; uniform vec3 uSkyLight; uniform float uHaze;
 varying vec2 vUv; varying vec3 vNormalW, vPosW, vLocal;
 ${LIGHTS}
 ${NOISE}
@@ -92,10 +92,19 @@ void main() {
         bumped = normalize(bumped + (east * d.x + north * d.y) * uNear * land * .7);
     }
 
+    // standing on it: sand, stones and cracks down to the size of a step
+    if (uGround > 0.) {
+        vec3 q = normalize(vLocal) * 2600.; float far = clamp(1. - length(cameraPosition - vPosW) * uGround, 0., 1.);
+        float a = fbm(q), b = fbm3(q * 6.7), s = smoothstep(.62, .7, noise3(q * 3.1)) * smoothstep(.45, .6, noise3(q * .7));
+        albedo *= .62 + a * .5 + (b - .45) * .55 * far; albedo = mix(albedo, albedo * .55 + .03, s * far * .7);
+        float e = .22; vec3 d = vec3(fbm3(q * 4. + vec3(e, 0., 0.)), fbm3(q * 4. + vec3(0., e, 0.)), fbm3(q * 4. + vec3(0., 0., e))) - fbm3(q * 4.);
+        bumped = normalize(bumped - (d - N * dot(d, N)) * 2.6 * far * mix(.35, 1., land));
+    }
+
     vec3 cloudLit = vec3(0.); float cloud = 0.;
     #ifdef USE_CLOUDS
     vec2 cuv = vUv + vec2(uCloudShift, 0.);
-    cloud = smoothstep(.06, .85, texture2D(uClouds, cuv).r);
+    cloud = smoothstep(.06, .85, texture2D(uClouds, cuv).r) * (uGround > 0. ? 0. : 1.);
     #endif
 
     vec3 color = vec3(0.), glow = vec3(0.); float day = 0.;
@@ -133,10 +142,34 @@ void main() {
     #endif
     #ifdef USE_NIGHT
     vec3 city = texture2D(uNight, vUv).rgb; city = pow(max(city, 0.), vec3(1.5)) * vec3(1.35, 1., .62);
-    glow += city * (1. - day) * (1. - cloud * .8) * 1.7;
+    if (uGround <= 0.) glow += city * (1. - day) * (1. - cloud * .8) * 1.7;
     #endif
     color = color * uTint + (albedo * uTint + cloud * .5) * uAmbient + glow;
+    if (uGround > 0.) {
+        color += albedo * uTint * uSkyLight * (.6 + .4 * dot(bumped, normalize(vPosW - (vPosW - N)))); // light from the sky or the planet above
+        color = mix(color, uSkyLight * 1.15, uHaze * (1. - exp(-length(cameraPosition - vPosW) * uGround * .2)));
+    }
     gl_FragColor = vec4(color, 1.);
+}`;
+
+// clouds seen from below
+export const cloudFragment = /* glsl */`
+#include <common>
+#include <logdepthbuf_pars_fragment>
+uniform sampler2D uClouds; uniform float uCloudShift, uTime; varying vec2 vUv; varying vec3 vNormalW, vPosW, vLocal;
+${LIGHTS}
+${NOISE}
+void main() {
+    #include <logdepthbuf_fragment>
+    vec3 N = normalize(vNormalW), q = normalize(vLocal) * 300. + vec3(uTime * .004, 0., 0.);
+    float soft = texture2D(uClouds, vUv + vec2(uCloudShift, 0.)).r, puff = fbm(q + fbm3(q * 2.) * 1.2);
+    float a = smoothstep(.42, .78, puff + soft * .42 - .08);
+    vec3 c = vec3(.01);
+    for (int i = 0; i < uStarCount; i++) { vec3 L = normalize(uStars[i].xyz - vPosW); float h = dot(N, L); float thin = 1. - smoothstep(.5, 1., puff + soft * .2);
+        vec3 day = mix(vec3(1., .42, .2), vec3(1.), smoothstep(.0, .3, h)) * smoothstep(-.12, .12, h);
+        c += uStarColors[i] * day * (.5 + .5 * thin + .5 * pow(max(dot(normalize(vPosW - cameraPosition), L), 0.), 12.)); }
+    float far = 1. - smoothstep(.1, .22, acos(clamp(dot(normalize(cameraPosition - (vPosW - N * length(vPosW))), N), -1., 1.)));
+    gl_FragColor = vec4(c * .85, a * .9 * far);
 }`;
 
 export const atmosphereVertex = /* glsl */`

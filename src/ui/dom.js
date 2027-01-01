@@ -15,6 +15,7 @@ export function h(tag, props = {}, ...children) {
 }
 
 const P = {
+    land: '<path d="M12 4v10M8 10.500l4 4 4-4M3 19.500c3-2 5-2 9-2s6 0 9 2"/>',
     search: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
     eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>',
     compass: '<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>',

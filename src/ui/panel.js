@@ -1,4 +1,5 @@
-import { h, icon, iconButton, sliderRow } from './dom.js';
+import { h, icon, sliderRow } from './dom.js';
+import { Surface } from '../modes/surface.js';
 import { on } from '../core/events.js';
 import { set, settings, watch } from '../core/store.js';
 import { AU_KM, AUD_TO_KMS } from '../sim/constants.js';
@@ -19,7 +20,7 @@ export class Panel {
         this.tabs = h('div.tabs', { role: 'tablist' });
         this.moons = h('div.moons');
         this.el = h('section.panel', { 'aria-live': 'off', 'aria-label': 'Selected body' },
-            h('header', {}, this.type, this.title, this.tagline), this.live, this.moons, this.tabs, this.body);
+            h('header', {}, this.type, this.title, this.tagline), this.landButton = h('button.land', { type: 'button', onclick: () => app.land() }, icon('land'), 'Land here'), this.live, this.moons, this.tabs, this.body);
         this.tab = 'facts';
         on('select', () => this.fill());
         on('changed', () => this.syncSliders());
@@ -37,6 +38,7 @@ export class Panel {
         this.title.textContent = t.name;
         this.tagline.textContent = d.tagline ?? '';
         this.cells = {};
+        this.landButton.hidden = !Surface.possible(t);
         const cell = (key, label, title, onclick) => {
             const value = h(onclick ? 'button' : 'span', onclick ? { type: 'button', title, onclick } : {}, '–');
             this.cells[key] = value;

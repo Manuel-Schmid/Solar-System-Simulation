@@ -4,7 +4,7 @@ import {
 } from 'three';
 import { casterUniform, lights, MAX_STARS } from './lights.js';
 import { blank, canLoad8k, dropTexture, planetTexture } from './textures.js';
-import { atmosphereFragment, atmosphereVertex, planetFragment, planetVertex, ringFragment, ringVertex } from './shaders/planet.js';
+import { atmosphereFragment, cloudFragment, atmosphereVertex, planetFragment, planetVertex, ringFragment, ringVertex } from './shaders/planet.js';
 import { poleFrame, spinAngle } from '../sim/orientation.js';
 import { dirToScene, KM } from './space.js';
 import { TAU } from '../sim/constants.js';
@@ -49,7 +49,7 @@ export class PlanetView {
         const uniforms = this.uniforms = {
             ...lights, uCasters: this.casters, uPole: { value: this.pole }, uNormalToWorld: { value: this.normalToWorld },
             uMap: { value: blank(data.color ?? '#888') }, uTint: { value: new Color(1, 1, 1) },
-            uRelief: { value: data.relief ?? 0 }, uMapTexel: { value: 1 / 2048 }, uNear: { value: 0 },
+            uRelief: { value: data.relief ?? 0 }, uMapTexel: { value: 1 / 2048 }, uNear: { value: 0 }, uGround: { value: 0 }, uSkyLight: { value: new Vector3() }, uHaze: { value: 0 },
         };
         if (!data.map) uniforms.uTint.value.set(data.color ?? '#999');
         const load = (key, name, options) => name && planetTexture(name, options).then(t => { uniforms[key].value = t; }).catch(() => {});
@@ -146,7 +146,12 @@ export class PlanetView {
         const distance = camera.position.distanceTo(position) - r;
         this.surface.geometry = SPHERES[pixels > 60 ? 1 : 0];
         this.group.visible = pixels > 0.15;
-        this.uniforms.uNear.value = Math.min(1, Math.max(0, 1 - distance / (r * 0.9)));
+        if (this.standing) {
+            this.uniforms.uGround.value = 1 / (r * 0.012);
+            if (this.ceiling) { this.ceiling.quaternion.copy(this.surface.quaternion); this.ceiling.scale.copy(this.surface.scale).multiplyScalar(1.0085); }
+            this.group.visible = true; this.surface.geometry = SPHERES[1];
+        }
+        this.uniforms.uNear.value = this.standing ? 1 : Math.min(1, Math.max(0, 1 - distance / (r * 0.9)));
         if (this.uniforms.uCloudShift) {
             this.cloudDrift += dtReal * 0.00035;
             this.uniforms.uCloudShift.value = this.cloudDrift % 1;
@@ -168,7 +173,8 @@ export class PlanetView {
                 // seen from inside the shell only its back is in front of the camera
                 const inside = u.uCam.value.length() < this.airTop * 1.01;
                 this.air.material.side = inside ? BackSide : FrontSide;
-                this.air.material.depthTest = !inside;
+                // standing on the ground, hills have to cover the sky
+                this.air.material.depthTest = !inside || !!this.standing;
             }
         }
         if (this.ring) {
@@ -184,6 +190,16 @@ export class PlanetView {
             const height = Math.abs(v.copy(camera.position).sub(position).dot(this.pole)) / r;
             u.uNear.value = Math.min(1, Math.max(0, 1 - height / 0.25)) * (distance < r * 2 ? 1 : 0);
         }
+    }
+
+    // switches between the view from space and the view from the ground
+    stand(on) {
+        this.standing = on;
+        if (!on) { this.uniforms.uGround.value = 0; this.ceiling?.removeFromParent(); this.ceiling?.material.dispose(); this.ceiling = null; return; }
+        if (!this.uniforms.uClouds) return;
+        this.ceiling = new Mesh(SPHERES[1], new ShaderMaterial({ vertexShader: planetVertex, fragmentShader: cloudFragment, uniforms: this.uniforms, transparent: true, depthWrite: false, side: DoubleSide }));
+        this.ceiling.renderOrder = 4;
+        this.group.add(this.ceiling);
     }
 
     setCasters(list) {

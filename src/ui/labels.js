@@ -32,6 +32,7 @@ export class Labels {
         const wanted = [];
         if (show) for (const t of stage.targets.values()) {
             t.labelled = false;
+            if (stage.sky.dim < 0.35 && !['star', 'moon'].includes(t.type)) continue; // bright daylight
             if (mode?.target === t) continue; // the ship marks its target itself
             if (!t.visible || t.shown === false) continue;
             if (t.type === 'dwarf' && !settings.dwarfs && t !== selected) continue;
@@ -45,7 +46,7 @@ export class Labels {
                 if (t.kind === 'craft' && parent.pixels > 400) continue;
             }
             if (t.pixels > height * (t.type === 'blackhole' ? 0.02 : 0.16)) continue; // large enough to speak for itself
-            wanted.push({ t, x: (v.x + 1) / 2 * width, y: (1 - v.y) / 2 * height, rank: (t === selected ? -1 : RANK[t.type] ?? 4) + t.distance * 1e-7, hidden: this.behind(t) });
+            wanted.push({ t, x: (v.x + 1) / 2 * width, y: (1 - v.y) / 2 * height, rank: (t === selected ? -1 : RANK[t.type] ?? 4) + t.distance * 1e-7, hidden: mode?.hides?.(t.scene) || this.behind(t) });
         }
         wanted.sort((a, b) => a.rank - b.rank);
         const boxes = [], visible = new Set(), panel = this.app.ui?.panel.el;

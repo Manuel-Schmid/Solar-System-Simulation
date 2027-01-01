@@ -98,6 +98,7 @@ export class StarView {
         this.corona.material.depthTest = camera.position.distanceTo(position) > r * 1.01;
     }
 
+    glare(x) { this.surface.material.uniforms.uHot.value = x; }
     setCasters() {}
     setDetail() {}
     dispose() { this.group.removeFromParent(); this.surface.material.dispose(); this.corona.material.dispose(); }

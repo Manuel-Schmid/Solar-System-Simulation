@@ -15,6 +15,8 @@ import { Placer } from './modes/placer.js';
 import { Compare } from './modes/compare.js';
 import { Photo } from './modes/photo.js';
 import { Ship } from './modes/ship.js';
+import { Surface } from './modes/surface.js';
+import { LightPulse } from './modes/lightpulse.js';
 import { Tour } from './modes/tour.js';
 import { UI } from './ui/ui.js';
 import { listen } from './ui/shortcuts.js';
@@ -43,6 +45,7 @@ export class App {
         this.rig.onTap = (x, y, e) => this.tap(x, y, e);
         this.follow = true;
         this.placer = new Placer(this);
+        this.pulse = new LightPulse(this);
         this.ui = new UI(this, overlay);
         listen(this);
     }
@@ -302,6 +305,11 @@ export class App {
 
     toggleMode(name, make) { if (this.mode?.name === name) this.leaveMode(); else this.enterMode(name, make()); }
     toggleCompare() { this.toggleMode('sizes', () => (this.compare ??= new Compare(this))); }
+    land() {
+        if (this.mode?.name === 'surface') return this.leaveMode();
+        if (!Surface.possible(this.selected)) return emit('toast', `You cannot stand on ${this.selected.name}`);
+        this.enterMode('surface', new Surface(this, this.selected));
+    }
     togglePhoto() { this.toggleMode('photo', () => new Photo(this)); }
     toggleShip() { this.toggleMode('ship', () => (this.ship ??= new Ship(this))); }
     toggleGorilla() {
@@ -363,6 +371,7 @@ export class App {
         this.stage.update(this.system.t, dt, dtReal, this.engine.camera, mode?.target ?? this.selected);
         mode?.afterUpdate?.(dtReal, dt);
         this.tour?.frame(dtReal);
+        this.pulse.frame(dtReal);
         this.engine.adapt(dtReal);
         this.engine.render(dtReal);
         emit('frame', dtReal);

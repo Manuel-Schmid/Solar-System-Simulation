@@ -7,6 +7,7 @@ import { EVENTS, SCENARIOS, TEMPLATES, TOURS } from '../data/explore.js';
 import { resetSettings, set, settings, watch } from '../core/store.js';
 import { on } from '../core/events.js';
 import { dateToDays, formatDate } from '../sim/time.js';
+import { makeLink } from '../core/link.js';
 import { SHORTCUTS } from './shortcuts.js';
 import { Lagrange } from '../render/lagrange.js';
 import { count, found } from '../core/discoveries.js';
@@ -30,6 +31,7 @@ export class UI {
             tool('ship', 'ship', 'Fly the spaceship (Enter)', () => app.toggleShip()),
             tool('sizes', 'sizes', 'Compare sizes', () => app.toggleCompare()),
             tool('photo', 'camera', 'Photo mode', () => app.togglePhoto()),
+            tool('share', 'share', 'Copy link to this view', () => this.share()),
             tool('view', 'eye', 'View settings', () => this.toggleDrawer('view')),
             tool('help', 'help', 'Help (?)', () => this.toggleDrawer('help')));
         this.drawer = h('aside.drawer', { hidden: true });
@@ -47,6 +49,12 @@ export class UI {
             if (mode) this.toggleDrawer(null);
         });
         this.panel.fill();
+    }
+
+    async share() {
+        const link = makeLink(this.app);
+        history.replaceState(null, '', link);
+        try { await navigator.clipboard.writeText(link); this.toast('Link copied. It opens exactly this view'); } catch { this.toast('The link is in the address bar'); }
     }
 
     toast(text) {
@@ -104,6 +112,7 @@ export class UI {
         const { app } = this;
         return ['Explore',
             h('section.group', {}, h('h3', {}, 'Tours'), ...TOURS.map(t => h('button.card', { type: 'button', onclick: () => { this.toggleDrawer(null); app.startTour(t); } }, h('strong', {}, t.title), h('span', {}, t.text), h('small', {}, t.length)))),
+            h('section.group', {}, h('h3', {}, 'Try this'), h('button.card', { type: 'button', onclick: () => { this.toggleDrawer(null); app.pulse.start(); } }, h('strong', {}, 'How fast is light?'), h('span', {}, 'The Sun sends out a flash. Wait for it to arrive.')), h('button.card', { type: 'button', onclick: () => { this.toggleDrawer(null); app.selected = app.stage.target('io') ?? app.selected; app.land(); } }, h('strong', {}, 'Stand on Io'), h('span', {}, 'With Jupiter above the horizon.'))),
             h('section.group', {}, h('h3', {}, 'Moments'), ...EVENTS.map(e => h('button.card.moment', { type: 'button', onclick: () => app.visit(e) }, h('small', {}, formatDate(dateToDays(new Date(e.date)))), h('strong', {}, e.title), h('span', {}, e.text)))),
             this.logbook()];
     }

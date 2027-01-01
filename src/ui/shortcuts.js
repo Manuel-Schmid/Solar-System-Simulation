@@ -2,7 +2,7 @@ import { emit } from '../core/events.js';
 import { set, settings, toggle } from '../core/store.js';
 
 export const SHORTCUTS = [
-    ['Look', [['0 - 9', 'Sun, planets, Pluto'], ['Alt 1 - 9', 'planet from above'], ['C', 'Sun'], ['J', 'James Webb telescope'], ['X', 'whole system'], ['E', 'follow or release'], ['Shift', 'keep the Sun in the back'], ['/', 'search'], ['H', 'hide the interface']]],
+    ['Look', [['0 - 9', 'Sun, planets, Pluto'], ['Alt 1 - 9', 'planet from above'], ['C', 'Sun'], ['J', 'James Webb telescope'], ['Y', 'land on the body'], ['X', 'whole system'], ['E', 'follow or release'], ['Shift', 'keep the Sun in the back'], ['/', 'search'], ['H', 'hide the interface']]],
     ['Time', [['Space', 'pause'], ['← →', 'slower, faster'], ['Backspace', 'turn time around']]],
     ['Show', [['O', 'orbits'], ['I', 'names'], ['V', 'forces'], ['T', 'trails'], ['G', 'gravity grid'], ['K', 'constellations, grid'], ['L', 'real light'], ['Q', 'quality'], ['U', 'unit of distance']]],
     ['Change the selected body', [['S F', 'slower, faster'], ['N M', 'half, double mass'], ['.', 'turn into a star'], ['Ctrl Z', 'undo'], ['P', 'repair everything']]],
@@ -40,6 +40,7 @@ export function listen(app) {
             case 'enter': if (onControl) return; app.toggleShip(); break;
             case '/': e.preventDefault(); ui.search.open(); break;
             case '?': ui.toggleDrawer('help'); break;
+            case 'y': app.land(); break;
             case 'h': document.body.classList.toggle('bare'); break;
             case 'c': app.select('sun'); break;
             case 'j': app.select('jwst'); break;

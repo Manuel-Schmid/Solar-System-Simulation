@@ -47,8 +47,10 @@ export class Crafts {
     }
 
     locate(t, dt, dtReal) {
+        for (const x of this.stage.targets.values()) if (x.kind === 'probe') x.size = 0.012;
         const earth = this.stage.target('earth'), s = this.stage.scale;
-        if (!earth) return;
+        // without a planet Earth there is nothing to circle around
+        if (earth?.type !== 'planet') return;
         const R = 6371, r = R * s * KM / UNITS;
         for (const x of this.list) {
             x.size = x.data.length * r * UNITS * 0.5;
@@ -70,7 +72,6 @@ export class Crafts {
                 x.pos = earth.pos.map((p, j) => p + (n[j] * Math.cos(M) + q[j] * Math.sin(M)) * a);
             }
         }
-        for (const x of this.stage.targets.values()) if (x.kind === 'probe') x.size = 0.012;
     }
 
     model(x, name) {
