@@ -22,7 +22,8 @@ export class Engine {
         this.slow = this.fast = 0;
 
         this.composer = new EffectComposer(this.renderer, { frameBufferType: HalfFloatType, multisampling: 4 });
-        this.composer.addPass(new RenderPass(this.scene, this.camera));
+        this.pass = new RenderPass(this.scene, this.camera);
+        this.composer.addPass(this.pass);
         this.bloom = new BloomEffect({ mipmapBlur: true, luminanceThreshold: 0.9, luminanceSmoothing: 0.4, intensity: 0.9, radius: 0.72, levels: 7 });
         this.tone = new ToneMappingEffect({ mode: ToneMappingMode.ACES_FILMIC });
         this.composer.addPass(new EffectPass(this.camera, this.bloom, this.tone, new VignetteEffect({ offset: 0.22, darkness: 0.5 })));
@@ -31,6 +32,12 @@ export class Engine {
         watch('bloom', on => { this.bloom.blendMode.opacity.value = on ? 1 : 0.0; });
         addEventListener('resize', () => this.resize());
         this.resize();
+    }
+
+    // other modes bring their own scene, null goes back to the solar system
+    show(scene, camera) {
+        this.pass.mainScene = scene ?? this.scene;
+        this.pass.mainCamera = camera ?? this.camera;
     }
 
     get level() { return LEVELS[settings.quality] ?? { ratio: 2, samples: 4 }; }

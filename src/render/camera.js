@@ -177,7 +177,7 @@ export class CameraRig {
             this.pitch += (this.pitchGoal - this.pitch) * k;
             this.height *= Math.exp(Math.log(this.heightGoal / this.height) * k);
             this.pan.lerp(this.panGoal, k);
-            for (let i = 0; i < 3; i++) this.focus[i] = at[i];
+            if (!this.hold) for (let i = 0; i < 3; i++) this.focus[i] = at[i];
             distance = this.height + r;
         }
         const pan = this.panAU();
@@ -187,6 +187,7 @@ export class CameraRig {
         cam.position.set(Math.sin(yaw) * c, Math.sin(this.pitch), Math.cos(yaw) * c).multiplyScalar(distance);
         cam.up.set(0, 1, 0);
         cam.lookAt(0, 0, 0);
+        if (this.roll) cam.rotateZ(this.roll);
         if (this.shake > 0.001) {
             cam.rotateZ((Math.random() - 0.5) * this.shake * 0.05);
             cam.rotateX((Math.random() - 0.5) * this.shake * 0.03);

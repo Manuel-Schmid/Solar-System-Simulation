@@ -13,6 +13,7 @@ import { CometView } from './comet.js';
 import { BlackHoleView } from './blackhole.js';
 import { OrbitLine } from './orbit.js';
 import { Belts } from './belts.js';
+import { loadTexture, planetTexture } from './textures.js';
 import { Sky } from './sky.js';
 import { Trails } from './trails.js';
 import { Vectors } from './vectors.js';
@@ -87,6 +88,9 @@ export class Stage {
         this.crafts.targets(Target).forEach(t => this.addTarget(t));
         this.sync();
     }
+
+    // what you see first: the sky, the sun and the planets
+    ready() { return Promise.allSettled([this.sky.ready, loadTexture('sky/milkyway.webp'), ...['mercury', 'venus_atmosphere', 'earth', 'mars', 'jupiter', 'saturn'].map(n => planetTexture(n))]); }
 
     addTarget(t) { this.targets.set(t.id, t); return t; }
     target(id) { return this.targets.get(id); }
