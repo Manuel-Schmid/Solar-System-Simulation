@@ -23,7 +23,7 @@ export class Sky {
             vertexShader: 'varying vec3 vD; void main() { vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
             fragmentShader: /* glsl */`
 uniform sampler2D uMap; uniform float uOn, uGrid, uDim; uniform vec2 uTilt; varying vec3 vD;
-float line(float v, float stepSize) { float x = v / stepSize, d = abs(fract(x - .5) - .5), w = fwidth(x); return w > .5 ? 0. : 1. - smoothstep(0., w * 1.4, d); }
+float line(float v, float stepSize) { float x = v / stepSize, d = abs(fract(x - .5) - .5), w = min(fwidth(x), fwidth(mod(x + 12., 24.))); return w > .5 ? 0. : 1. - smoothstep(0., w * 1.4, d); }
 void main() {
     vec3 d = normalize(vD), e = vec3(d.x, -d.z, d.y);                       // scene -> ecliptic
     vec3 q = vec3(e.x, uTilt.x * e.y - uTilt.y * e.z, uTilt.y * e.y + uTilt.x * e.z); // -> equatorial
@@ -31,8 +31,8 @@ void main() {
     vec2 uv = vec2(.5 - ra / 6.2831853, .5 + dec / 3.14159265);
     vec3 c = textureGrad(uMap, uv, dFdx(vec2(d.x, d.y)) * .2, dFdy(vec2(d.x, d.y)) * .2).rgb;
     c = max(c - .02, 0.); c *= .55 + 1.1 * dot(c, vec3(.33)); c = mix(vec3(dot(c, vec3(.3, .5, .2))), c, 1.25) * .3;
-    vec3 g = vec3(.16, .3, .5) * (line(degrees(ra), 15.) * step(abs(dec), 1.45) + line(degrees(dec), 15.)) * .35;
-    float ecl = degrees(asin(clamp(e.z, -1., 1.))), we = fwidth(ecl); g += vec3(.9, .6, .2) * (1. - smoothstep(0., we * 1.4, abs(ecl))) * .6;
+    vec3 g = vec3(.16, .3, .5) * (line(degrees(ra), 15.) * step(abs(dec), 1.45) + line(degrees(dec), 15.)) * .13;
+    float ecl = degrees(asin(clamp(e.z, -1., 1.))), we = fwidth(ecl); g += vec3(.9, .6, .2) * (1. - smoothstep(0., we * 1.4, abs(ecl))) * .35;
     gl_FragColor = vec4(c * uOn * uDim + g * uGrid, 1.);
 }`,
         }));

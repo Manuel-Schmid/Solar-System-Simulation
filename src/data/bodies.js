@@ -267,7 +267,7 @@ export const MOONS = [
 export const PROBES = [
     { id: 'voyager1', name: 'Voyager 1', type: 'probe', dir: [258.2, 12.4], dist: 166, speed: 3.565, launched: '5 September 1977', color: '#9fd0ff', tagline: 'The farthest thing we ever built', facts: ['It took the "Pale Blue Dot" photo of Earth in 1990.', 'It carries a golden record with sounds of Earth.'] },
     { id: 'voyager2', name: 'Voyager 2', type: 'probe', dir: [301.9, -59.4], dist: 139, speed: 3.2, launched: '20 August 1977', color: '#9fd0ff', tagline: 'The only visitor to all four giants', facts: ['It is the only spacecraft that has been to Uranus and Neptune.'] },
-    { id: 'newhorizons', name: 'New Horizons', type: 'probe', dir: [289.5, -20.3], dist: 60.9, speed: 2.88, launched: '19 January 2006', color: '#9fd0ff', tagline: 'The Pluto express', facts: ['It passed the Moon only nine hours after launch.'] },
+    { id: 'newhorizons', name: 'New Horizons', type: 'probe', model: 'newhorizons', dir: [289.5, -20.3], dist: 60.9, speed: 2.88, launched: '19 January 2006', color: '#9fd0ff', tagline: 'The Pluto express', facts: ['It passed the Moon only nine hours after launch.'] },
 ];
 
 export const CATALOGUE = [SUN, ...PLANETS, ...DWARFS, ...COMETS];

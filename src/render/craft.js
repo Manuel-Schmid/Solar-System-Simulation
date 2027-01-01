@@ -1,4 +1,4 @@
-import { Color, DirectionalLight, Group, HemisphereLight, Vector3 } from 'three';
+import { BoxGeometry, Color, CylinderGeometry, DirectionalLight, DoubleSide, Group, HemisphereLight, Mesh, MeshStandardMaterial, SphereGeometry, Vector3 } from 'three';
 import { DEG, TAU } from '../sim/constants.js';
 import { lights, nearestStarDirection } from './lights.js';
 import { OrbitLine } from './orbit.js';
@@ -24,6 +24,21 @@ const CRAFTS = [
         facts: ['It circles L2, a point behind Earth where it can keep the Sun at its back.', 'Its sunshield is as large as a tennis court.', 'It sees galaxies as they were 13.5 billion years ago.'],
     },
 ];
+
+// a triangular box in gold foil with a large dish and a nuclear battery on its side
+async function buildNewHorizons() {
+    const gold = new MeshStandardMaterial({ color: '#c08a34', metalness: 0.85, roughness: 0.38 }), white = new MeshStandardMaterial({ color: '#e4e4e0', roughness: 0.55, side: DoubleSide }), dark = new MeshStandardMaterial({ color: '#2b2d31', metalness: 0.4, roughness: 0.6 });
+    const scene = new Group(), add = (geometry, material, x, y, z, turn) => { const o = new Mesh(geometry, material); o.position.set(x, y, z); turn?.(o); scene.add(o); return o; };
+    add(new CylinderGeometry(1, 1, 0.55, 3), gold, 0, 0, 0);
+    add(new SphereGeometry(1.5, 48, 12, 0, Math.PI * 2, 0, 0.78), white, 0, 1.95, 0, o => { o.rotation.x = Math.PI; });
+    add(new CylinderGeometry(0.03, 0.03, 0.9, 8), dark, 0, 1.1, 0);
+    add(new CylinderGeometry(0.16, 0.1, 0.16, 24), white, 0, 1.55, 0);
+    add(new CylinderGeometry(0.17, 0.17, 1.3, 16), dark, 0, -0.05, 1.55, o => { o.rotation.x = Math.PI / 2; });
+    for (let i = 0; i < 8; i++) add(new BoxGeometry(0.02, 0.62, 1.2), dark, 0, -0.05, 1.55, o => { o.rotation.z = i * Math.PI / 8; });
+    add(new CylinderGeometry(0.15, 0.15, 0.5, 20), dark, -0.62, 0.1, -0.5, o => { o.rotation.z = Math.PI / 2; });
+    add(new BoxGeometry(0.35, 0.3, 0.3), white, 0.6, 0.1, -0.55);
+    return { scene, size: 3.4 };
+}
 
 const Y = new Vector3(0, 1, 0), v = new Vector3(), A = new Vector3(), B = new Vector3();
 
@@ -78,7 +93,7 @@ export class Crafts {
         if (this.models.has(x.id)) return this.models.get(x.id);
         const entry = { object: null };
         this.models.set(x.id, entry);
-        loadModel(name).then(({ scene, size }) => {
+        (name === 'newhorizons' ? buildNewHorizons() : loadModel(name)).then(({ scene, size }) => {
             entry.object = new Group().add(scene.clone());
             entry.unit = 1 / size;
             this.group.add(entry.object);
@@ -95,7 +110,7 @@ export class Crafts {
         this.sun.intensity = 3.2 * dark;
         for (const x of all) {
             const entry = this.models.get(x.id), near = x.pixels > 1.2;
-            if (near) this.model(x, x.data.model ?? (x.id === 'newhorizons' ? 'voyager' : 'voyager'));
+            if (near) this.model(x, x.data.model ?? 'voyager');
             if (entry?.object) {
                 const o = entry.object;
                 o.visible = near;
