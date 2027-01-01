@@ -19,7 +19,7 @@ export class Search {
             ...TOURS.map(t => ({ name: t.title, note: 'Tour', run: () => app.startTour(t) })),
             ...EVENTS.map(e => ({ name: e.title, note: e.date.slice(0, 4), run: () => app.visit(e) })),
             ...SCENARIOS.map(s => ({ name: s.title, note: 'What if...', run: () => app.runScenario(s) })),
-            { name: 'Compare sizes', note: 'Tool', run: () => app.toggleCompare() }, { name: 'Spaceship', note: 'Tool', run: () => app.toggleShip() }, { name: 'Photo mode', note: 'Tool', run: () => app.togglePhoto() },
+            { name: 'Compare sizes', note: 'Tool', run: () => app.toggleCompare() }, { name: 'Spaceship', note: 'Tool', run: () => app.toggleShip() }, { name: 'The Milky Way', note: 'Zoom out', run: () => app.toggleGalaxy() }, { name: 'Photo mode', note: 'Tool', run: () => app.togglePhoto() },
         ];
     }
 

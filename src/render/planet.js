@@ -8,6 +8,8 @@ import { atmosphereFragment, cloudFragment, atmosphereVertex, planetFragment, pl
 import { poleFrame, spinAngle } from '../sim/orientation.js';
 import { dirToScene, KM } from './space.js';
 import { TAU } from '../sim/constants.js';
+import { Aurora } from './aurora.js';
+import { DebrisRing } from './debris.js';
 import { CalmAngle } from './calm.js';
 
 const SPHERES = [new SphereGeometry(1, 48, 24), new SphereGeometry(1, 160, 80)];
@@ -50,6 +52,7 @@ export class PlanetView {
             ...lights, uCasters: this.casters, uPole: { value: this.pole }, uNormalToWorld: { value: this.normalToWorld },
             uMap: { value: blank(data.color ?? '#888') }, uTint: { value: new Color(1, 1, 1) },
             uRelief: { value: data.relief ?? 0 }, uMapTexel: { value: 1 / 2048 }, uNear: { value: 0 }, uGround: { value: 0 }, uSkyLight: { value: new Vector3() }, uHaze: { value: 0 },
+            uImpacts: { value: Array.from({ length: 4 }, () => new Vector4(0, 0, 0, 0)) }, uImpactAge: { value: [0, 0, 0, 0] },
         };
         if (data.tint) uniforms.uTint.value.set(data.tint);
         if (!data.map) uniforms.uTint.value.set(data.color ?? '#999');
@@ -76,6 +79,7 @@ export class PlanetView {
 
         if (data.atmosphere) this.addAtmosphere(data.atmosphere);
         if (data.ring) this.addRing(data.ring);
+        if (data.aurora) { this.aurora = new Aurora(data.aurora); this.group.add(this.aurora); }
     }
 
     addAtmosphere({ height, color, density }) {
@@ -127,7 +131,7 @@ export class PlanetView {
 
     setPole(pole) { this.pole.copy(pole); }
 
-    update({ position, scale, t, dtReal, camera, pixelSize }) {
+    update({ position, scale, t, dtReal, camera, pixelSize, pixelRatio, height }) {
         const r = this.radius = this.data.radius * KM * scale;
         this.group.position.copy(position);
         if (!this.lockedTo) {
@@ -158,6 +162,9 @@ export class PlanetView {
             this.uniforms.uCloudShift.value = this.cloudDrift % 1;
         }
 
+        for (let i = 0; i < 4; i++) this.uniforms.uImpactAge.value[i] += dtReal;
+        if (this.aurora) { this.aurora.visible = pixels > 12; this.aurora.update(this.surface, position); }
+        if (this.debris) { this.debris.visible = pixels > 1; this.debris.update(dtReal, r, { pixelRatio: pixelRatio ?? 1, height: height ?? 800 }); }
         if (this.air) {
             this.air.visible = pixels > 2;
             if (this.air.visible) {
@@ -207,6 +214,17 @@ export class PlanetView {
         this.group.add(this.ceiling);
     }
 
+    // something hit this body. direction: from the centre to the impact, size: share of the radius
+    hit(direction, size) {
+        const u = this.uniforms, i = this.hits = ((this.hits ?? -1) + 1) % 4, local = direction.clone().applyQuaternion(q.copy(this.surface.quaternion).invert()).normalize();
+        u.uImpacts.value[i].set(local.x, local.y, local.z, Math.min(1.1, Math.max(0.12, size)));
+        u.uImpactAge.value[i] = 0;
+        if (size < 0.2) return;
+        this.debris?.removeFromParent(); this.debris?.material.dispose();
+        this.debris = new DebrisRing(direction);
+        this.group.add(this.debris);
+    }
+
     setCasters(list) {
         const slots = this.casters.value;
         for (let i = 0; i < slots.length; i++) {
@@ -237,6 +255,8 @@ export class PlanetView {
         this.group.removeFromParent();
         this.material.dispose();
         this.air?.material.dispose();
+        this.aurora?.material.dispose();
+        this.debris?.material.dispose();
         this.ring?.material.dispose();
         this.ring?.geometry.dispose();
     }

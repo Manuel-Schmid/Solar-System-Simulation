@@ -20,6 +20,7 @@ import { Vectors } from './vectors.js';
 import { GravityGrid } from './gravitygrid.js';
 import { Effects } from './effects.js';
 import { Crafts } from './craft.js';
+import { Flare } from './flare.js';
 import { Gorilla } from './gorilla.js';
 import { makeEnvironment } from './environment.js';
 import { StrayComets } from './stray.js';
@@ -88,6 +89,8 @@ export class Stage {
         this.crafts = new Crafts(this);
         this.strays = new StrayComets();
         this.gorilla = new Gorilla();
+        this.flare = new Flare();
+        this.scene.add(this.flare);
         this.scene.environment = makeEnvironment(engine.renderer);
         this.scene.environmentIntensity = 0.55;
         this.scene.add(this.sky.group, this.belts.group, this.trails.group, this.vectors.group, this.grid.mesh, this.effects.group, this.crafts.group, this.strays.group, this.gorilla.group);
@@ -277,6 +280,7 @@ export class Stage {
         this.grid.update(system, settings.grid, camera, dtReal, scale);
         this.effects.update(dtReal, camera, shared);
         this.crafts.update(camera, dtReal, shared);
+        this.flare.update(this, camera, dtReal);
         this.gorilla.update(dtReal, focus, this.views.get(focus?.id)?.pole);
         this.strays.update(settings.strayComets && dt !== 0, dtReal, shared);
     }

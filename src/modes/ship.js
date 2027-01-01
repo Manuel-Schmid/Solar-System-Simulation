@@ -15,6 +15,7 @@ import { settings } from '../core/store.js';
 import { emit, on } from '../core/events.js';
 import { found, discover } from '../core/discoveries.js';
 import { Hud } from '../ui/hud.js';
+import { Warp } from './warp.js';
 import { Race } from './race.js';
 import * as sound from '../core/sound.js';
 
@@ -28,7 +29,6 @@ const X = new Vector3(1, 0, 0), Y = new Vector3(0, 1, 0), Z = new Vector3(0, 0, 
 export class Ship {
     constructor(app) {
         this.app = app;
-        this.hideLabels = false;
         this.keys = new Set();
         this.group = new Group(); // the ship sits at the origin of the scene
         this.hull = new Group();
@@ -136,6 +136,14 @@ gl_FragColor = vec4(vec3(.55, .72, 1.) * vA * uOpacity, 1.); }`,
         this.cool = 0;
     }
 
+    jump() {
+        if (this.warp || this.race) return;
+        if (!this.target || this.target === this.ref && this.gap < this.target.radius() * 8) return emit('toast', 'Pick a target farther away (Tab)');
+        if (this.physics) this.togglePhysics();
+        this.auto = null;
+        this.warp = new Warp(this);
+    }
+
     startRace() { this.race?.stop(); this.race = new Race(this); }
 
     // ---- getting in and out
@@ -170,6 +178,7 @@ gl_FragColor = vec4(vec3(.55, .72, 1.) * vA * uOpacity, 1.); }`,
     leave() {
         const { app } = this;
         this.race?.stop(); this.race = null;
+        this.warp?.stop(); this.warp = null;
         this.group.removeFromParent();
         this.orbit.mesh.removeFromParent();
         this.hud.el.remove();
@@ -216,6 +225,7 @@ gl_FragColor = vec4(vec3(.55, .72, 1.) * vA * uOpacity, 1.); }`,
         switch (e.code) {
             case 'KeyR': if (first) this.toggleAuto(); return true;
             case 'KeyB': if (first) { this.cockpit = !this.cockpit; } return true;
+            case 'KeyJ': if (first) this.jump(); return true;
             case 'KeyG': if (first) this.togglePhysics(); return true;
             case 'Tab': this.nextTarget(e.shiftKey ? -1 : 1); return true;
             case 'Enter': if (first) this.app.toggleShip(); return true;
@@ -225,6 +235,7 @@ gl_FragColor = vec4(vec3(.55, .72, 1.) * vA * uOpacity, 1.); }`,
         }
     }
 
+    get hideLabels() { return !!this.warp; }
     down(...codes) { return codes.some(c => this.keys.has(c)); }
     select(target) { this.setTarget(target); return Promise.resolve(); }
     tap() {}
@@ -290,10 +301,12 @@ gl_FragColor = vec4(vec3(.55, .72, 1.) * vA * uOpacity, 1.); }`,
             const d = Math.hypot(...t.pos.map((x, i) => x - this.pos[i])) * UNITS, f = (t.type === 'star' ? 1e-3 : 0) + (t.radius() / d) ** 2 * (t === this.ref ? 1.25 : 1) * (d < t.radius() * 40 || t.type === 'star' ? 1 : 0);
             if (f > pull) { pull = f; best = t; }
         }
-        if (best !== this.ref && !this.physics) { const now = this.ref.pos.map((x, i) => x + this.rel.getComponent(i)); this.ref = best; this.rel.set(...now.map((x, i) => x - best.pos[i])); }
+        if (best !== this.ref && !this.physics && !this.warp) { const now = this.ref.pos.map((x, i) => x + this.rel.getComponent(i)); this.ref = best; this.rel.set(...now.map((x, i) => x - best.pos[i])); }
 
-        this.steerShip(dt);
-        if (this.physics) this.fall(dt, days); else this.cruise(dt);
+        if (this.warp) this.warp.frame(dt);
+        else this.steerShip(dt);
+        if (this.warp) this.nearestBody();
+        else if (this.physics) this.fall(dt, days); else this.cruise(dt);
         this.locate();
         this.moveCamera(dt);
 
@@ -426,7 +439,7 @@ gl_FragColor = vec4(vec3(.55, .72, 1.) * vA * uOpacity, 1.); }`,
         cam.updateMatrixWorld();
         const old = rig.nearest;
         rig.nearest = Math.min(old, L * (this.cockpit ? 20 : 1.2));
-        rig.lens(dt, 55 + (this.boosting && this.thrust > 0 ? 20 : 0) + fast * 8);
+        rig.lens(dt, this.warp ? this.warp.fov : 55 + (this.boosting && this.thrust > 0 ? 20 : 0) + fast * 8);
         rig.nearest = old;
     }
 

@@ -2,7 +2,7 @@ import { Vector3 } from 'three';
 import { Engine } from './render/engine.js';
 import { Stage } from './render/stage.js';
 import { CameraRig } from './render/camera.js';
-import { fromScene, KM, toScene } from './render/space.js';
+import { dirToScene, fromScene, KM, toScene } from './render/space.js';
 import { lights } from './render/lights.js';
 import { System } from './sim/system.js';
 import { dateToDays, formatDate } from './sim/time.js';
@@ -17,6 +17,7 @@ import { Photo } from './modes/photo.js';
 import { Ship } from './modes/ship.js';
 import { Surface } from './modes/surface.js';
 import { LightPulse } from './modes/lightpulse.js';
+import { Galaxy } from './modes/galaxy.js';
 import { Drift } from './modes/drift.js';
 import { Tour } from './modes/tour.js';
 import { UI } from './ui/ui.js';
@@ -45,6 +46,8 @@ export class App {
         this.rig.flyTo(this.selected, { ...OVERVIEW, distance: 2600, instant: true });
         this.rig.onTap = (x, y, e) => this.tap(x, y, e);
         this.follow = true;
+        // zooming out beyond the edge leads on to the stars
+        this.rig.onEdge = () => { if (!this.mode && !this.tour) this.toggleGalaxy(); };
         this.placer = new Placer(this);
         this.pulse = new LightPulse(this);
         this.ui = new UI(this, overlay);
@@ -241,6 +244,7 @@ export class App {
     collided({ winner, loser, pos, energy }) {
         const r = (loser.radius + winner.radius * 0.2) * KM * this.stage.scale;
         this.stage.effects.explode({ pos, follow: winner, size: Math.max(r * 5, 0.3), color: loser.data.color });
+        this.stage.views.get(winner.id)?.hit?.(dirToScene(pos.map((x, i) => x - winner.pos[i])), loser.radius / winner.radius * 1.5);
         this.stage.sync();
         if (this.selected?.id === loser.id) { this.selected = this.stage.target(winner.id); this.rig.flyTo(this.selected); emit('select', this.selected); }
         const near = this.stage.target(winner.id);
@@ -320,6 +324,7 @@ export class App {
     }
 
     toggleMode(name, make) { if (this.mode?.name === name) this.leaveMode(); else this.enterMode(name, make()); }
+    toggleGalaxy() { this.toggleMode('galaxy', () => (this.galaxy ??= new Galaxy(this))); }
     toggleCompare() { this.toggleMode('sizes', () => (this.compare ??= new Compare(this))); }
     land() {
         if (this.mode?.name === 'surface') return this.leaveMode();

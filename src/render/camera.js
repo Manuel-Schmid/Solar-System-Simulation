@@ -108,6 +108,7 @@ export class CameraRig {
 
     zoom(amount) {
         const r = this.radius();
+        if (amount > 0 && this.heightGoal >= 12000 && !this.flight) { this.push = (this.push ?? 0) + amount; if (this.push > 0.5) { this.push = 0; this.onEdge?.(); } } else this.push = 0;
         this.heightGoal = Math.min(12000, Math.max(r * (this.target?.closest ?? 0.06), this.heightGoal * Math.exp(amount)));
     }
 

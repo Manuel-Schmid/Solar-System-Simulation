@@ -15,7 +15,7 @@ void main() {
 export const planetFragment = /* glsl */`
 #include <common>
 #include <logdepthbuf_pars_fragment>
-uniform sampler2D uMap; uniform vec3 uTint; uniform vec3 uPole; uniform float uTime, uRelief, uMapTexel, uNear, uGround; uniform vec3 uSkyLight; uniform float uHaze;
+uniform sampler2D uMap; uniform vec3 uTint; uniform vec3 uPole; uniform float uTime, uRelief, uMapTexel, uNear, uGround; uniform vec3 uSkyLight; uniform float uHaze; uniform vec4 uImpacts[4]; uniform float uImpactAge[4];
 varying vec2 vUv; varying vec3 vNormalW, vPosW, vLocal;
 ${LIGHTS}
 ${NOISE}
@@ -145,6 +145,23 @@ void main() {
     vec3 city = texture2D(uNight, vUv).rgb; city = pow(max(city, 0.), vec3(1.5)) * vec3(1.35, 1., .62);
     if (uGround <= 0.) glow += city * (1. - day) * (1. - cloud * .8) * 1.7;
     #endif
+    #if defined(USE_CLOUDS) || defined(USE_BANDS)
+    // thunderstorms on the night side
+    {
+        vec3 q = normalize(vLocal) * 15., cell = floor(q); float beat = floor(uTime * 7.), storm = step(.93, hash31(cell + 3.));
+        float flash = storm * step(.95, hash31(cell + mod(beat, 311.) * 1.7)), d = length(fract(q) - .5 + (vec3(noise3(q * 5.), noise3(q * 5. + 9.), noise3(q * 5. + 21.)) - .5) * .7);
+        glow += vec3(.62, .74, 1.) * flash * exp(-d * d * 11.) * smoothstep(.2, .8, fbm3(q * 8.)) * (1. - day) * (uGround > 0. ? 0. : .5);
+    }
+    #endif
+    // craters of fresh impacts: a melted sea that cools down and leaves a dark scar
+    for (int i = 0; i < 4; i++) {
+        if (uImpacts[i].w <= 0.) continue;
+        vec3 q = normalize(vLocal); float d = distance(q, uImpacts[i].xyz) / uImpacts[i].w, rough = fbm3(q * 9.) - .5;
+        float pool = smoothstep(1., .55, d + rough * .5), cracks = pow(max(1. - abs(fbm3(q * 13. + 4.) * 2.2 - 1.), 0.), 6.) * smoothstep(2.6, .7, d + rough);
+        float age = uImpactAge[i], heat = exp(-age * .055), front = (d - age * 1.1) * 3.5, wave = exp(-front * front) * exp(-age * .8);
+        color *= 1. - .82 * max(pool, cracks * .8);
+        glow += mix(vec3(.55, .02, .0), vec3(1.25, .36, .04), smoothstep(.25, .8, fbm3(q * 20. + uTime * .05) * (.5 + heat * .7))) * (pool * .95 + cracks * 1.1) * heat + vec3(1., .6, .3) * wave * 1.6;
+    }
     color = color * uTint + (albedo * uTint + cloud * .5) * uAmbient + glow;
     if (uGround > 0.) {
         color += albedo * uTint * uSkyLight * (.6 + .4 * dot(bumped, normalize(vPosW - (vPosW - N)))); // light from the sky or the planet above

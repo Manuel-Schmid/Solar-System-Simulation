@@ -20,7 +20,7 @@ varying vec3 vN, vV, vL; void main() { vL = position; vec4 mv = modelViewMatrix 
 #include <logdepthbuf_pars_fragment>
 uniform float uPower; varying vec3 vN, vV, vL; void main() {
 #include <logdepthbuf_fragment>
-    float rim = pow(clamp(1. - abs(dot(normalize(vN), normalize(vV))), 0., 1.), 4.), plane = exp(-pow(vL.y * 60., 2.));
+    float rim = pow(clamp(1. - abs(dot(normalize(vN), normalize(vV))), 0., 1.), 4.), plane = exp(-vL.y * vL.y * 3600.);
     gl_FragColor = vec4(vec3(1., .86, .6) * (rim * .5 + plane * .8 + .008) * uPower, 1.); }`,
         }));
         this.mesh.visible = false;

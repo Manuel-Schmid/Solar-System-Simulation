@@ -6,7 +6,7 @@ export const SHORTCUTS = [
     ['Time', [['Space', 'pause'], ['← →', 'slower, faster'], ['Backspace', 'turn time around']]],
     ['Show', [['O', 'orbits'], ['I', 'names'], ['V', 'forces'], ['T', 'trails'], ['G', 'gravity grid'], ['K', 'constellations, grid'], ['L', 'real light'], ['Q', 'quality'], ['U', 'unit of distance']]],
     ['Change the selected body', [['S F', 'slower, faster'], ['N M', 'half, double mass'], ['.', 'turn into a star'], ['Ctrl Z', 'undo'], ['P', 'repair everything']]],
-    ['Spaceship', [['Enter', 'get in or out'], ['W S', 'thrust'], ['A D', 'roll'], ['Mouse', 'steer'], ['Shift', 'boost'], ['Ctrl', 'fire'], ['Space', 'brake'], ['R', 'autopilot'], ['B', 'cockpit'], ['F', 'scan'], ['Tab', 'next target']]],
+    ['Spaceship', [['Enter', 'get in or out'], ['W S', 'thrust'], ['A D', 'roll'], ['Mouse', 'steer'], ['Shift', 'boost'], ['Ctrl', 'fire'], ['Space', 'brake'], ['R', 'autopilot'], ['J', 'jump to the target'], ['B', 'cockpit'], ['F', 'scan'], ['Tab', 'next target']]],
 ];
 
 const ORDER = ['sun', 'mercury', 'venus', 'earth', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune', 'pluto'];

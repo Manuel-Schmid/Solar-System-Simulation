@@ -44,7 +44,7 @@ uniform float uSize, uAge; varying vec2 vP; void main() { vP = position.xy * (1.
 uniform float uAge; uniform vec3 uColor; varying vec2 vP; void main() {
 #include <logdepthbuf_fragment>
     float d = length(vP), core = exp(-d * d * 1.4) * exp(-uAge * 2.2) * 9.;
-    float wave = uAge * 3.2, ring = exp(-pow((d - wave) * 5. / (1. + uAge), 2.)) * exp(-uAge * 1.7) * 2.2;
+    float wave = uAge * 3.2, k = (d - wave) * 5. / (1. + uAge), ring = exp(-k * k) * exp(-uAge * 1.7) * 2.2;
     float fade = 1. - smoothstep(.8, 1., d / (1. + uAge * 4.));
     gl_FragColor = vec4((mix(uColor, vec3(1., .92, .8), .6) * core + mix(uColor, vec3(.5, .7, 1.), .4) * ring) * fade, 1.); }`,
 };

@@ -74,6 +74,8 @@ const SOUNDS = {
     impact: () => { rush({ time: 3.2, from: 1400, to: 40, gain: 0.7, echo: true }); tone({ from: 80, to: 24, time: 2.2, gain: 0.6 }); },
     ignite: () => { rush({ time: 2.8, from: 90, to: 3200, gain: 0.35, rise: 1.2, echo: true }); tone({ from: 55, to: 220, time: 2.4, gain: 0.25 }); },
     collapse: () => { tone({ from: 320, to: 22, time: 3.4, gain: 0.5 }); rush({ time: 3, from: 3000, to: 30, gain: 0.3, rise: 1.4, echo: true }); },
+    charge: () => { tone({ from: 60, to: 900, time: 1.3, gain: 0.16, type: 'sawtooth' }); rush({ time: 1.3, from: 200, to: 2400, gain: 0.16, rise: 1.1 }); },
+    warp: () => { rush({ time: 2.9, from: 2600, to: 160, gain: 0.55, echo: true }); tone({ from: 130, to: 42, time: 2.7, gain: 0.32 }); },
     launch: () => rush({ time: 0.8, from: 300, to: 2000, gain: 0.12, rise: 0.3 }),
     arrive: () => [523.25, 783.99].forEach((f, i) => tone({ from: f, time: 0.5, gain: 0.07, delay: i * 0.12, echo: true })),
     discover: () => [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone({ from: f, time: 0.9, gain: 0.08, delay: i * 0.1, echo: true })),

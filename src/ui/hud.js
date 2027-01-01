@@ -24,13 +24,14 @@ export class Hud {
             return b;
         };
         this.raceInfo = h('div.race', { hidden: true }, h('strong'), h('span'));
-        this.hint = h('div.ship-hint', {}, h('dl', {}, ...[['Mouse', 'steer'], ['W S', 'forwards, backwards'], ['Shift', 'boost'], ['Space', 'brake'], ['Tab', 'next target'], ['R', 'autopilot'], ['Hold F', 'scan'], ['Click', 'fire'], ['Enter', 'leave the ship']].map(([k, t]) => h('div', {}, h('dt', {}, h('kbd', {}, k)), h('dd', {}, t)))));
+        this.hint = h('div.ship-hint', {}, h('dl', {}, ...[['Mouse', 'steer'], ['W S', 'forwards, backwards'], ['Shift', 'boost'], ['Space', 'brake'], ['Tab', 'next target'], ['R', 'autopilot'], ['J', 'jump'], ['Hold F', 'scan'], ['Click', 'fire'], ['Enter', 'leave the ship']].map(([k, t]) => h('div', {}, h('dt', {}, h('kbd', {}, k)), h('dd', {}, t)))));
         this.auto = h('button.pill', { type: 'button', onclick: () => ship.toggleAuto() }, 'Autopilot');
+        this.jump = h('button.pill', { type: 'button', title: 'Hyperspace jump to the target (J)', onclick: () => ship.jump() }, 'Jump');
         this.physics = h('button.pill', { type: 'button', title: 'Only thrust and gravity, no brakes (G)', onclick: () => ship.togglePhysics() }, 'Real physics');
         this.cockpit = h('button.pill', { type: 'button', onclick: () => { ship.cockpit = !ship.cockpit; } }, 'Cockpit');
         this.el = h('div.hud', {}, this.reticle, this.marker,
             h('div.hud-speed', {}, h('div.readout', {}, this.number, this.unit), h('div.bar', {}, this.bar), this.near, this.mode),
-            h('div.hud-tools', {}, this.scan, this.log, h('div.pills', {}, this.auto, this.physics, this.cockpit, h('button.pill', { type: 'button', onclick: () => ship.nextTarget(1) }, 'Next target'), iconButton('close', 'Leave the ship (Enter)', () => ship.app.toggleShip()))),
+            h('div.hud-tools', {}, this.scan, this.log, h('div.pills', {}, this.auto, this.jump, this.physics, this.cockpit, h('button.pill', { type: 'button', onclick: () => ship.nextTarget(1) }, 'Next target'), iconButton('close', 'Leave the ship (Enter)', () => ship.app.toggleShip()))),
             h('div.touch', {}, hold('Thrust', 'Thrust', 'faster'), hold('Boost', 'Boost'), hold('Brake', 'Brake'), hold('Scan', 'Scan'), hold('FireButton', 'Fire')), this.hint, this.raceInfo);
     }
 
@@ -41,8 +42,8 @@ export class Hud {
     update() {
         const { ship } = this, { engine, stage } = ship.app, km = ship.shownSpeed, c = km / C_KMS;
         this.reticle.firstChild.style.transform = `translate(${ship.steer.x * 46}px, ${ship.steer.y * 46}px)`;
-        const [n, u] = ship.physics ? speed(km).split(' km') : c < 0.01 ? speed(km).split(' km') : [c < 10 ? c.toFixed(2) : Math.round(c).toLocaleString('en-US').replace(/,/g, ' '), ''];
-        this.number.textContent = n; this.unit.textContent = u ? `km${u}` : '× light speed';
+        const [n, u] = ship.warp ? ['Jump', ''] : ship.physics ? speed(km).split(' km') : c < 0.01 ? speed(km).split(' km') : [c < 10 ? c.toFixed(2) : Math.round(c).toLocaleString('en-US').replace(/,/g, ' '), ''];
+        this.number.textContent = n; this.unit.textContent = ship.warp ? '' : u ? `km${u}` : '× light speed';
         this.bar.style.setProperty('--p', ship.physics ? 0 : Math.min(1, Math.abs(ship.speed) / (ship.limit || 1)));
         const t = ship.scanTarget, near = ship.near;
         this.near.textContent = ship.inField === 'ring' ? 'Inside the rings of Saturn' : ship.inField === 'belt' ? 'Inside the asteroid belt' : near ? `${near.name}, ${distance(Math.max(0, ship.gap) / UNITS * AU_KM, settings.unit)} away` : '';
@@ -56,7 +57,7 @@ export class Hud {
         if ((this.skip = ((this.skip ?? 0) + 1) % 30) === 1) { const all = this.bodies(); this.log.textContent = `Logbook ${count(all)} / ${all.length}`; }
 
         const g = ship.race?.target ?? ship.target;
-        this.marker.hidden = !g || (!ship.race && !stage.targets.has(g.id));
+        this.marker.hidden = !g || !!ship.warp || (!ship.race && !stage.targets.has(g.id));
         if (this.marker.hidden) return;
         v.copy(g.scene).applyMatrix4(engine.camera.matrixWorldInverse);
         const ahead = v.z < 0;
