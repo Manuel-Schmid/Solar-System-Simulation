@@ -3,6 +3,7 @@ import { Surface } from '../modes/surface.js';
 import { on } from '../core/events.js';
 import { set, settings, watch } from '../core/store.js';
 import { AU_KM, AUD_TO_KMS } from '../sim/constants.js';
+import { crossSection, INSIDE } from './inside.js';
 import * as format from '../core/format.js';
 
 const TYPE = { star: 'Star', planet: 'Planet', dwarf: 'Dwarf planet', comet: 'Comet', moon: 'Moon', craft: 'Spacecraft', probe: 'Space probe', blackhole: 'Black hole' };
@@ -39,6 +40,7 @@ export class Panel {
         this.tagline.textContent = d.tagline ?? '';
         this.cells = {};
         this.landButton.hidden = !Surface.possible(t);
+        this.landButton.lastChild.textContent = d.banded ? 'Dive to the clouds' : 'Land here';
         const cell = (key, label, title, onclick) => {
             const value = h(onclick ? 'button' : 'span', onclick ? { type: 'button', title, onclick } : {}, '–');
             this.cells[key] = value;
@@ -53,7 +55,7 @@ export class Panel {
             ...(t.body && t.id !== 'sun' ? [cell('period', 'Orbit')] : []),
             ...(t.radius && d.radius && !['craft', 'probe', 'blackhole'].includes(t.type) ? [cell('size', 'Diameter')] : []),
         );
-        const tabs = [['facts', 'Facts'], ...(Object.keys(d.stats ?? {}).length ? [['data', 'Data']] : []), ...(t.kind === 'body' ? [['change', 'Change']] : [])];
+        const tabs = [['facts', 'Facts'], ...(Object.keys(d.stats ?? {}).length ? [['data', 'Data']] : []), ...(INSIDE[t.id] ? [['inside', 'Inside']] : []), ...(t.kind === 'body' ? [['change', 'Change']] : [])];
         if (!tabs.some(([k]) => k === this.tab)) this.tab = 'facts';
         this.tabs.replaceChildren(...tabs.map(([k, label]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(k === this.tab), onclick: () => { this.tab = k; this.fill(); } }, label)));
         this.tabs.hidden = tabs.length < 2;
@@ -75,6 +77,7 @@ export class Panel {
         const t = this.target, d = t.data, app = this.app;
         this.sliders = null;
         if (this.tab === 'data') return this.body.replaceChildren(h('dl.stats', {}, ...Object.entries(d.stats).map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, v)))));
+        if (this.tab === 'inside') return this.body.replaceChildren(crossSection(INSIDE[t.id]));
         if (this.tab === 'facts') return this.body.replaceChildren(h('ul.facts', {}, ...(d.facts ?? []).map(f => h('li', {}, f))));
         const b = t.body;
         if (!b) return this.body.replaceChildren();

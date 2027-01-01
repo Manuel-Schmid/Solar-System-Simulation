@@ -52,7 +52,19 @@ export function loadTexture(path, { srgb = true, repeat = true, gray = false } =
 export const planetTexture = (name, options) => loadTexture(`textures/${name}.webp`, options);
 export const canLoad8k = () => maxSize >= 8192;
 
-export async function dropTexture(path) {
+// large maps are counted, because the main view and the size comparison may show the same one
+const users = new Map();
+export function borrowTexture(name, options) {
+    const path = `textures/${name}.webp`;
+    users.set(path, (users.get(path) ?? 0) + 1);
+    return loadTexture(path, options);
+}
+
+export async function returnTexture(name) {
+    const path = `textures/${name}.webp`, left = (users.get(path) ?? 0) - 1;
+    if (left < 0) return;
+    users.set(path, left);
+    if (left > 0) return;
     const job = cache.get(path);
     cache.delete(path);
     (await job?.catch(() => null))?.dispose();

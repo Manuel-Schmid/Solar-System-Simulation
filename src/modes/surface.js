@@ -181,7 +181,7 @@ export class Surface {
         else {
             // a full Earth is bright enough to read on the Moon at night
             const lit = parent ? (1 - v.copy(parent.scene).sub(t.scene).normalize().dot(w.copy(parent.sunDirection()))) / 2 : 0, seen = parent ? Math.max(0, this.spot.x + 0.1) : 0;
-            u.uSkyLight.value.setScalar(0.012 + 0.1 * lit * seen);
+            u.uSkyLight.value.setScalar(0.012 + 0.3 * lit * seen);
         }
         u.uHaze.value = Math.min(0.85, air);
         this.app.stage.sky.dim = Math.max(0.0, 1 - Math.min(1, air * 3.2) * day) * (air > 1.05 ? 0 : 1);

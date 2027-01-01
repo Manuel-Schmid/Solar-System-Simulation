@@ -15,6 +15,7 @@ import { settings } from '../core/store.js';
 import { emit, on } from '../core/events.js';
 import { found, discover } from '../core/discoveries.js';
 import { Hud } from '../ui/hud.js';
+import { Race } from './race.js';
 import * as sound from '../core/sound.js';
 
 const MODEL_LENGTH = 17, DUST = 420, ROCKS = 260, BOLTS = 24;
@@ -135,6 +136,8 @@ gl_FragColor = vec4(vec3(.55, .72, 1.) * vA * uOpacity, 1.); }`,
         this.cool = 0;
     }
 
+    startRace() { this.race?.stop(); this.race = new Race(this); }
+
     // ---- getting in and out
 
     enter() {
@@ -166,6 +169,7 @@ gl_FragColor = vec4(vec3(.55, .72, 1.) * vA * uOpacity, 1.); }`,
 
     leave() {
         const { app } = this;
+        this.race?.stop(); this.race = null;
         this.group.removeFromParent();
         this.orbit.mesh.removeFromParent();
         this.hud.el.remove();
@@ -308,6 +312,7 @@ gl_FragColor = vec4(vec3(.55, .72, 1.) * vA * uOpacity, 1.); }`,
         this.updateRocks(dt, L);
         this.updateBolts(dt, L);
         this.updateScan(dt);
+        this.race?.frame(dt);
     }
 
     steerShip(dt) {
@@ -351,9 +356,9 @@ gl_FragColor = vec4(vec3(.55, .72, 1.) * vA * uOpacity, 1.); }`,
 
     cruise(dt) {
         this.nearestBody();
-        const gap = Math.max(this.gap, 0), L = this.length, free = clamp(gap * 0.9 + L * 1.5, L * 1.5, 130);
+        const gap = Math.max(this.gap, 0), L = this.length, free = Math.min(clamp(gap * 0.9 + L * 1.5, L * 1.5, 130), this.cruiseLimit ?? Infinity); // a race has the same top speed everywhere
         this.boosting = this.down('ShiftLeft', 'ShiftRight', 'Boost') || !!this.auto;
-        this.limit = free * (this.boosting ? 3.4 : 1);
+        this.limit = free * (this.boosting ? (this.cruiseLimit ? 1.7 : 3.4) : 1);
         let goal = this.speed;
         this.thrust = 0;
         if (this.auto) {

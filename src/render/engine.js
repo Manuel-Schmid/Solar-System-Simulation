@@ -31,6 +31,8 @@ export class Engine {
         watch('quality', () => { this.auto = 1; this.resize(); }, false);
         watch('bloom', on => { this.bloom.blendMode.opacity.value = on ? 1 : 0.0; });
         addEventListener('resize', () => this.resize());
+        // happens when the graphics driver restarts
+        this.canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); document.body.classList.add('lost'); });
         this.resize();
     }
 

@@ -24,9 +24,10 @@ npm run dev
 
 - **Look around**: Sun, 8 planets, 5 dwarf planets, 21 moons, 4 comets, asteroid belts, ISS, Hubble, James Webb and the Voyager probes
 - **Travel in time**: pick any date, run forwards or backwards, from real time to 4 years per second. Real eclipses throw their shadow on the right day
-- **Explore**: guided tours and moments like the Moon landing, Halley's visits or the great conjunction
+- **Land** on planets and moons: watch the sunrise on Mars or Jupiter above the mountains of Io
+- **Explore**: guided tours and moments like the Moon landing, Halley's visits or the great conjunction, a flash of light that crosses the system at its real speed, cuts through the inside of planets, and a mode to just sit back and drift
 - **Sandbox**: change mass and speed, make stars and black holes, throw in new planets, or try one of ten "What if" experiments
-- **Spaceship**: fly yourself or by autopilot, scan worlds for your logbook, shoot asteroids, or switch on real physics and try to reach an orbit
+- **Spaceship**: fly yourself or by autopilot, scan worlds for your logbook, shoot asteroids, race through gates around Saturn, or switch on real physics and try to reach an orbit
 - **Compare sizes**, take **photos**, show the **gravity grid**, **Lagrange points**, **constellations** and **forces**
 - There is a secret key
 
@@ -36,6 +37,7 @@ npm run dev
 |---|---|
 | `0` - `9` | Sun, planets, Pluto (`Alt`: from above) |
 | `C` `J` `X` | Sun, James Webb, whole system |
+| `Y` | land on the selected body |
 | `E` `Shift` | follow or release the body, keep the angle to the Sun |
 | `Space` `←` `→` `Backspace` | pause, slower, faster, turn time around |
 | `O` `I` `V` `T` `G` | orbits, names, forces, trails, gravity grid |
@@ -53,7 +55,7 @@ In the ship: mouse steers, `W` `S` thrust, `A` `D` roll, `Shift` boost, `Space` 
 
 - `src/sim`: the physics, without any graphics. Start positions from orbital elements, a 4th order symplectic integrator, the Moon from lunar theory. Tested against real events
 - `src/render`: three.js scene. Planets, air, rings, the Sun and the black hole are custom shaders
-- `src/modes`: spaceship, tours, size comparison, photo mode
+- `src/modes`: spaceship, landing, tours, size comparison, photo mode
 - `src/ui`: the interface
 
 Planets are enlarged 20 times by default, otherwise you would not find them. You can change that in the view settings. Their moons are moved outwards so they stay clear of the enlarged planet. The Sun grows at most 15 times.

@@ -3,7 +3,7 @@ import {
     OneMinusSrcAlphaFactor, Quaternion, ShaderMaterial, SphereGeometry, Vector3, Vector4,
 } from 'three';
 import { casterUniform, lights, MAX_STARS } from './lights.js';
-import { blank, canLoad8k, dropTexture, planetTexture } from './textures.js';
+import { blank, borrowTexture, canLoad8k, planetTexture, returnTexture } from './textures.js';
 import { atmosphereFragment, cloudFragment, atmosphereVertex, planetFragment, planetVertex, ringFragment, ringVertex } from './shaders/planet.js';
 import { poleFrame, spinAngle } from '../sim/orientation.js';
 import { dirToScene, KM } from './space.js';
@@ -213,22 +213,17 @@ export class PlanetView {
     // swaps in the 8k maps while you look at this body and frees them afterwards
     async setDetail(high) {
         const d = this.data;
-        if (!d.hi || !canLoad8k() || this.high === high) return;
+        if (!d.hi || !canLoad8k() || !!this.high === high) return;
         this.high = high;
         const maps = [['uMap', d.map, {}], ['uNight', d.night, {}], ['uClouds', d.clouds, { srgb: false, gray: true }]].filter(([, n]) => n && !(d.cover && n === d.map));
         for (const [key, name, options] of maps) {
-            if (high) {
-                const texture = await planetTexture(`hi/${name}`, options).catch(() => null);
-                if (texture && this.high) {
-                    this.uniforms[key].value = texture;
-                    if (key === 'uMap') this.uniforms.uMapTexel.value = 1 / 5000;
-                }
-            } else {
-                this.uniforms[key].value = await planetTexture(name, options);
-                if (key === 'uMap') this.uniforms.uMapTexel.value = 1 / 2048;
-                dropTexture(`textures/hi/${name}.webp`);
+            const texture = await (high ? borrowTexture(`hi/${name}`, options) : planetTexture(name, options)).catch(() => null);
+            // you may have looked away while it was loading
+            if (texture && this.high === high) {
+                this.uniforms[key].value = texture;
+                if (key === 'uMap') this.uniforms.uMapTexel.value = high ? 1 / 5000 : 1 / 2048;
             }
-            if (this.high !== high) return;
+            if (!high) returnTexture(`hi/${name}`);
         }
     }
 

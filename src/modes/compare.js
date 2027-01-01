@@ -53,6 +53,7 @@ export class Compare {
 
     leave() {
         this.el.remove();
+        for (const i of this.items) i.view.setDetail(false);
         const el = this.app.engine.canvas;
         el.removeEventListener('wheel', this.wheel, { capture: true }); el.removeEventListener('pointerdown', this.down); removeEventListener('pointermove', this.move); removeEventListener('pointerup', this.up);
         this.app.engine.show(null);

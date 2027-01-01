@@ -17,6 +17,7 @@ import { Photo } from './modes/photo.js';
 import { Ship } from './modes/ship.js';
 import { Surface } from './modes/surface.js';
 import { LightPulse } from './modes/lightpulse.js';
+import { Drift } from './modes/drift.js';
 import { Tour } from './modes/tour.js';
 import { UI } from './ui/ui.js';
 import { listen } from './ui/shortcuts.js';
@@ -283,6 +284,21 @@ export class App {
         if (this.system.modified) this.goTo(this.t);
         this.tour = new Tour(this, tour);
         this.tour.start();
+    }
+
+    startDrift() {
+        this.stopTour();
+        if (this.mode) this.leaveMode();
+        this.tour = new Drift(this);
+        this.tour.start();
+    }
+
+    startRace() {
+        if (this.mode?.name === 'ship') this.leaveMode();
+        if (!this.stage.target('saturn')) this.goTo(this.t);
+        this.selected = this.stage.target('saturn'); this.overview = false;
+        this.toggleShip();
+        this.ship.startRace();
     }
 
     stopTour() { const t = this.tour; this.tour = null; t?.stop(); }

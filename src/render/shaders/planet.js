@@ -54,6 +54,7 @@ vec3 flowing(vec2 uv) {
     return mix(ca, cb, abs(a * 2. - 1.));
 }
 #endif
+float grit(vec3 p) { return noise3(p) * .6 + noise3(p * 2.7) * .35; }
 float luma(vec2 uv) { return dot(texture2D(uMap, uv).rgb, vec3(.33)); }
 
 void main() {
@@ -84,7 +85,7 @@ void main() {
     }
     #endif
     // fine grain when you come close, where the texture runs out of detail
-    if (uNear > 0. && uRelief > 0.) {
+    if (uNear > 0. && uRelief > 0. && uGround <= 0.) {
         vec3 q = normalize(vLocal) * 420.;
         float g = fbm3(q) + .5 * fbm3(q * 5.3);
         albedo *= mix(1., .55 + g * .62, uNear * land * .8);
@@ -95,9 +96,9 @@ void main() {
     // standing on it: sand, stones and cracks down to the size of a step
     if (uGround > 0.) {
         vec3 q = normalize(vLocal) * 2600.; float far = clamp(1. - length(cameraPosition - vPosW) * uGround, 0., 1.);
-        float a = fbm(q), b = fbm3(q * 6.7), s = smoothstep(.62, .7, noise3(q * 3.1)) * smoothstep(.45, .6, noise3(q * .7));
+        float a = fbm3(q) * 1.1, b = noise3(q * 7.) * .6 + noise3(q * 15.) * .4, s = smoothstep(.62, .7, noise3(q * 3.1)) * smoothstep(.45, .6, noise3(q * .7));
         albedo *= .62 + a * .5 + (b - .45) * .55 * far; albedo = mix(albedo, albedo * .55 + .03, s * far * .7);
-        float e = .22; vec3 d = vec3(fbm3(q * 4. + vec3(e, 0., 0.)), fbm3(q * 4. + vec3(0., e, 0.)), fbm3(q * 4. + vec3(0., 0., e))) - fbm3(q * 4.);
+        float e = .22; vec3 d = vec3(grit(q * 4. + vec3(e, 0., 0.)), grit(q * 4. + vec3(0., e, 0.)), grit(q * 4. + vec3(0., 0., e))) - grit(q * 4.);
         bumped = normalize(bumped - (d - N * dot(d, N)) * 2.6 * far * mix(.35, 1., land));
     }
 
@@ -192,8 +193,8 @@ varying vec3 vLocal;
 vec2 sphere(vec3 o, vec3 d, float r) { float b = dot(o, d), c = dot(o, o) - r * r, h = b * b - c; if (h < 0.) return vec2(1e9, -1e9); h = sqrt(h); return vec2(-b - h, -b + h); }
 float density(float h) { return exp(-max(h, 0.) / ((uTop - 1.) * .22)); }
 float airTo(vec3 p, vec3 l) {
-    float end = sphere(p, l, uTop).y, s = end / 5., sum = 0.;
-    for (int i = 0; i < 5; i++) sum += density(length(p + l * s * (float(i) + .5)) - 1.);
+    float end = sphere(p, l, uTop).y, s = end / 4., sum = 0.;
+    for (int i = 0; i < 4; i++) sum += density(length(p + l * s * (float(i) + .5)) - 1.);
     return sum * s;
 }
 void main() {
@@ -204,7 +205,7 @@ void main() {
     if (to <= from) discard;
     vec3 beta = uColor * uColor * uDensity * .2 / ((uTop - 1.) * .22);
     vec3 mie = vec3(uDensity * .018 / ((uTop - 1.) * .22));
-    const int STEPS = 14; float s = (to - from) / float(STEPS), depth = 0.; vec3 sum = vec3(0.), hazeSum = vec3(0.);
+    const int STEPS = 12; float s = (to - from) / float(STEPS), depth = 0.; vec3 sum = vec3(0.), hazeSum = vec3(0.);
     vec3 total = vec3(0.);
     for (int k = 0; k < uCount; k++) {
         vec3 l = uSun[k]; float mu = dot(d, l); depth = 0.; sum = vec3(0.);
