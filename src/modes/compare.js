@@ -103,14 +103,15 @@ export class Compare {
         lights.uTime.value += dt;
         lights.uStarCount.value = 1; lights.uAmbient.value = 0.03;
         lights.uStars.value[0].set(-d * 300, d * 130, d * 210, d * 0.5);
-        lights.uStarColors.value[0].set(0.98, 0.96, 0.93);
+        lights.uStarColors.value[0].set(1.15, 1.12, 1.08);
         const angle = 2 * Math.tan(cam.fov * Math.PI / 360) / engine.height, p = new Vector3();
         this.turn = (this.turn ?? 0) + dt;
         for (const i of this.items) {
             p.set(i.x - this.cx, i.r - ground, -i.r * 0.5 + ground * 0.5);
             i.view.calm && (i.view.data.spin ??= [0, 100]);
             i.view.update({ position: p, scale: 1, t: this.turn * 20 / (i.data.spin?.[1] || 100), dtReal: dt, camera: cam, pixelSize: p.distanceTo(cam.position) * angle });
-            if (i.view.corona) i.view.corona.visible = Math.abs(p.x) < d * 6;
+            // its glow would drown all the small ones
+            if (i.view.corona) i.view.corona.visible = i === item;
             i.view.setDetail(i === item && i.data.type !== 'star');
             const s = p.clone().setY(p.y - i.r * 1.02).project(cam), x = (s.x + 1) / 2 * engine.width, size = i.r / (d * angle);
             const on = Math.abs(s.x) < 1.1 && size > 9;

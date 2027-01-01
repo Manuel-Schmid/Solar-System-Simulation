@@ -17,10 +17,19 @@ export const settings = { ...DEFAULTS };
 for (const key of Object.keys(DEFAULTS)) if (typeof saved[key] === typeof DEFAULTS[key]) settings[key] = saved[key];
 if (!('reducedMotion' in saved) && globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches) settings.reducedMotion = true;
 
+// /realistic and /cinematic (or ?preset=...) start with other values, without touching what you saved
+const PRESETS = {
+    realistic: { bodyScale: 1, labels: true, orbits: true },
+    cinematic: { orbits: false, labels: false, belts: true, bodyScale: 20 },
+};
+const preset = globalThis.location && (new URLSearchParams(location.search).get('preset') ?? location.pathname.split('/').filter(Boolean).pop());
+Object.assign(settings, PRESETS[preset]);
+
 export function set(key, value) {
     if (settings[key] === value) return;
     settings[key] = value;
-    try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch { /* not critical */ }
+    saved[key] = value;
+    try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch { /* not critical */ }
     listeners.get(key)?.forEach(fn => fn(value));
 }
 
