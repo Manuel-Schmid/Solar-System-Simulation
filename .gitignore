@@ -2,3 +2,4 @@
 node_modules
 dist/
 public/models/spacecraft_fullSize.glb
+local_only
