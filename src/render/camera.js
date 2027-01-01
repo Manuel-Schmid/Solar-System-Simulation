@@ -118,7 +118,7 @@ export class CameraRig {
     }
 
     flyTo(target, { distance, yaw, pitch, duration, instant = false } = {}) {
-        const r = target.radius(), w1 = distance ?? r * (target.view ?? 3.6);
+        const r = target.radius(), narrow = Math.max(1, 1.15 / this.camera.aspect), w1 = distance ? distance * Math.max(1, 1 / this.camera.aspect) ** 0.5 : r * (target.view ?? 3.6) * narrow;
         const old = this.target;
         const from = { target: old, focus: [...this.focus], offset: this.focus.map((f, i) => f - (old?.position()[i] ?? 0) + this.panAU()[i]) };
         const yawFrom = this.sunLock ? this.yaw + this.lockAngle() : this.yaw;

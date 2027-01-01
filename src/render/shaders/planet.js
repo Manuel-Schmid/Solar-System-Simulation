@@ -59,7 +59,7 @@ float luma(vec2 uv) { return dot(texture2D(uMap, uv).rgb, vec3(.33)); }
 void main() {
     #include <logdepthbuf_fragment>
     vec3 N = normalize(vNormalW), V = normalize(cameraPosition - vPosW);
-    vec3 east = normalize(cross(uPole, N) + 1e-5), north = cross(N, east);
+    vec3 east = normalize(cross(uPole, N) + vec3(1e-5, 2e-5, 1e-5)), north = cross(N, east);
 
     #ifdef USE_BANDS
     vec3 albedo = flowing(vUv);
@@ -124,15 +124,15 @@ void main() {
         color += albedo * light * ndl * under;
         #ifdef USE_OCEAN
         vec3 H = normalize(L + V); float nh = max(dot(N, H), 0.), water = 1. - land;
-        float fres = .02 + .98 * pow(1. - max(dot(H, V), 0.), 5.);
-        color += light * water * under * smoothstep(0., .1, raw) * (pow(nh, 300.) * 2.2 + pow(nh, 40.) * .16) * (fres * 6. + .6);
+        float fres = .02 + .98 * pow(clamp(1. - dot(H, V), 0., 1.), 5.);
+        color += light * water * under * smoothstep(0., .1, raw) * (pow(nh, 220.) * .7 + pow(nh, 30.) * .13) * (fres * 6. + .6);
         #endif
     }
     #ifdef USE_CLOUDS
     color = mix(color, cloudLit, cloud * .92);
     #endif
     #ifdef USE_NIGHT
-    vec3 city = texture2D(uNight, vUv).rgb; city = pow(city, vec3(1.5)) * vec3(1.35, 1., .62);
+    vec3 city = texture2D(uNight, vUv).rgb; city = pow(max(city, 0.), vec3(1.5)) * vec3(1.35, 1., .62);
     glow += city * (1. - day) * (1. - cloud * .8) * 1.7;
     #endif
     color = color * uTint + (albedo * uTint + cloud * .5) * uAmbient + glow;

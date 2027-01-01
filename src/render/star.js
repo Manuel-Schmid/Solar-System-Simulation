@@ -21,11 +21,11 @@ ${NOISE}
 void main() {
     #include <logdepthbuf_fragment>
     vec3 p = normalize(vLocal); float t = uTime * .035;
-    float facing = max(dot(normalize(vN), normalize(-vP)), 0.);
+    float facing = clamp(dot(normalize(vN), normalize(-vP)), 1e-4, 1.);
     vec3 warp = vec3(fbm3(p * 4. + t), fbm3(p * 4. + 9. - t), fbm3(p * 4. + 21.)) - .5;
     float cells = fbm(p * 38. + warp * 3. + t * 2.2);                     // granulation
     float flow = fbm(p * 5. + warp * 3.5 - t);                             // large scale flows
-    float web = pow(1. - abs(fbm3(p * 14. + warp * 4. + t) * 2.2 - 1.), 7.); // bright filaments
+    float web = pow(max(1. - abs(fbm3(p * 14. + warp * 4. + t) * 2.2 - 1.), 0.), 7.); // bright filaments
     float spots = smoothstep(.7, .78, fbm3(p * 4.2 + warp * 1.2 + 40. + t * .25)) * smoothstep(.75, .35, abs(p.y));
     float heat = .22 + cells * .75 + (flow - .5) * .85 + web * .3;
     heat *= 1. - spots * .78;

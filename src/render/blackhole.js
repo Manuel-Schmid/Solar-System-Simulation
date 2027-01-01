@@ -29,7 +29,7 @@ vec4 disk(vec3 p, vec3 dir) {
     }
     n = n / m;
     float heat = pow(2.6 / r, 1.5), edge = smoothstep(2.4, 2.9, r) * smoothstep(9., 5., r);
-    vec3 v = normalize(vec3(-p.z, 0., p.x)); float doppler = pow(1. / (1. + dot(v, dir) * .62 / sqrt(r * .5)), 3.);
+    vec3 v = normalize(vec3(-p.z, 0., p.x)); float doppler = pow(1. / max(1. + dot(v, dir) * .62 / sqrt(r * .5), .1), 3.);
     vec3 c = mix(vec3(1., .28, .06), vec3(1., .86, .66), clamp(heat * 1.1 * doppler * .6, 0., 1.));
     float d = smoothstep(.22, .75, n) * edge;
     return vec4(c * heat * doppler * 3.4 * d, clamp(d * 1.1, 0., .95));

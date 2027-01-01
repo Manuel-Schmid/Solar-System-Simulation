@@ -44,11 +44,11 @@ export class Panel {
         };
         const nextUnit = () => set('unit', UNITS[(UNITS.indexOf(settings.unit) + 1) % UNITS.length]);
         this.live.replaceChildren(
-            ...(t.type === 'star' && !this.app.system.modified ? [] : [cell('distance', parent ? `From ${parent.name}` : t.kind === 'craft' ? 'From Earth' : t.id === 'earth' ? 'From the Sun' : 'From the Sun', 'Change unit', nextUnit)]),
+            ...(t.id === 'sun' ? [] : [cell('distance', parent ? `From ${parent.name}` : t.kind === 'craft' ? 'From Earth' : 'From the Sun', 'Change unit', nextUnit)]),
             ...(t.id === 'earth' || t.kind === 'moon' || t.kind === 'craft' ? [] : [cell('earth', 'From Earth', 'Change unit', nextUnit)]),
-            ...(t.type === 'star' && !this.app.system.modified ? [] : [cell('speed', 'Speed')]),
+            ...(t.id === 'sun' ? [] : [cell('speed', 'Speed')]),
             ...(t.body || d.mass ? [cell('mass', 'Mass')] : []),
-            ...(t.body && t.type !== 'star' ? [cell('period', 'Orbit')] : []),
+            ...(t.body && t.id !== 'sun' ? [cell('period', 'Orbit')] : []),
             ...(t.radius && d.radius && !['craft', 'probe', 'blackhole'].includes(t.type) ? [cell('size', 'Diameter')] : []),
         );
         const tabs = [['facts', 'Facts'], ...(Object.keys(d.stats ?? {}).length ? [['data', 'Data']] : []), ...(t.kind === 'body' ? [['change', 'Change']] : [])];

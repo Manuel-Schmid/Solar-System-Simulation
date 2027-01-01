@@ -8,6 +8,8 @@ import { resetSettings, set, settings, watch } from '../core/store.js';
 import { on } from '../core/events.js';
 import { dateToDays, formatDate } from '../sim/time.js';
 import { SHORTCUTS } from './shortcuts.js';
+import { Lagrange } from '../render/lagrange.js';
+import { count, found } from '../core/discoveries.js';
 
 export class UI {
     constructor(app, root) {
@@ -34,7 +36,9 @@ export class UI {
         root.append(this.labelLayer, this.panel.el, this.rail, this.drawer, this.dock.el, this.search.el, this.toasts);
 
         on('toast', text => this.toast(text));
-        on('frame', () => this.labels.update());
+        this.points = new Lagrange(this.labelLayer);
+        on('frame', () => { this.labels.update(); this.points.update(app.stage, app.engine, settings.lagrange && !app.mode?.hideLabels); });
+        on('discovery', d => d && this.card(d));
         on('changed', () => { if (this.openDrawer === 'sandbox') this.syncSandbox(); });
         on('placing', t => { for (const [k, b] of Object.entries(this.templates ?? {})) b.classList.toggle('on', t?.key === k); });
         on('mode', mode => {
@@ -50,6 +54,19 @@ export class UI {
         this.toasts.append(el);
         while (this.toasts.children.length > 3) this.toasts.firstChild.remove();
         setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 400); }, 2600 + text.length * 28);
+    }
+
+    // a new page in the logbook
+    card({ name, fact }) {
+        const el = h('div.discovery', {}, icon('trophy'), h('div', {}, h('strong', {}, name), h('p', {}, fact ?? 'Added to your logbook')));
+        this.root.append(el);
+        setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 600); }, 6500);
+    }
+
+    logbook() {
+        const all = [...this.app.stage.targets.values()].filter(t => t.kind !== 'probe' && !t.id.startsWith('new-'));
+        return h('section.group', {}, h('h3', {}, `Logbook, ${count(all.map(t => t.id))} of ${all.length}`), h('p.hint', {}, 'Fly close to a body with the ship and hold F to scan it.'),
+            h('div.logbook', {}, ...all.map(t => h('button', { type: 'button', className: found(t.id) ? 'known' : '', style: { '--c': t.color }, title: t.name, onclick: () => this.app.select(t.id) }, h('i'), t.name))));
     }
 
     toggleDrawer(name) {
@@ -87,7 +104,8 @@ export class UI {
         const { app } = this;
         return ['Explore',
             h('section.group', {}, h('h3', {}, 'Tours'), ...TOURS.map(t => h('button.card', { type: 'button', onclick: () => { this.toggleDrawer(null); app.startTour(t); } }, h('strong', {}, t.title), h('span', {}, t.text), h('small', {}, t.length)))),
-            h('section.group', {}, h('h3', {}, 'Moments'), ...EVENTS.map(e => h('button.card.moment', { type: 'button', onclick: () => app.visit(e) }, h('small', {}, formatDate(dateToDays(new Date(e.date)))), h('strong', {}, e.title), h('span', {}, e.text))))];
+            h('section.group', {}, h('h3', {}, 'Moments'), ...EVENTS.map(e => h('button.card.moment', { type: 'button', onclick: () => app.visit(e) }, h('small', {}, formatDate(dateToDays(new Date(e.date)))), h('strong', {}, e.title), h('span', {}, e.text)))),
+            this.logbook()];
     }
 
     sandbox() {

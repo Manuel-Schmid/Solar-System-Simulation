@@ -20,6 +20,8 @@ import { Vectors } from './vectors.js';
 import { GravityGrid } from './gravitygrid.js';
 import { Effects } from './effects.js';
 import { Crafts } from './craft.js';
+import { Gorilla } from './gorilla.js';
+import { makeEnvironment } from './environment.js';
 import { StrayComets } from './stray.js';
 import { CalmAngle } from './calm.js';
 import { lights, MAX_CASTERS, MAX_STARS } from './lights.js';
@@ -83,7 +85,10 @@ export class Stage {
         this.effects = new Effects();
         this.crafts = new Crafts(this);
         this.strays = new StrayComets();
-        this.scene.add(this.sky.group, this.belts.group, this.trails.group, this.vectors.group, this.grid.mesh, this.effects.group, this.crafts.group, this.strays.group);
+        this.gorilla = new Gorilla();
+        this.scene.environment = makeEnvironment(engine.renderer);
+        this.scene.environmentIntensity = 0.55;
+        this.scene.add(this.sky.group, this.belts.group, this.trails.group, this.vectors.group, this.grid.mesh, this.effects.group, this.crafts.group, this.strays.group, this.gorilla.group);
         for (const p of PROBES) this.addTarget(new Target(this, p, 'probe'));
         this.crafts.targets(Target).forEach(t => this.addTarget(t));
         this.sync();
@@ -253,9 +258,9 @@ export class Stage {
                 const orbit = x.orbit = system.orbitOf(x.body);
                 if (!orbit || (!orbit.bound && orbit.e > 30)) continue;
                 line.setFromOrbit(orbit, x.scene);
-                const faint = x.type === 'planet' ? 0.75 : 0.32;
+                const faint = x.type === 'planet' ? 0.75 : x.type === 'comet' ? 0.13 : 0.25;
                 // next to a body its own orbit line steps back
-                line.opacity = (focus === x ? 1 : faint) * calmDown;
+                line.opacity = (focus === x ? 1 : x.type === 'star' || x.id.startsWith('new-') ? 0.75 : faint) * calmDown;
                 line.mesh.visible = true;
             } else if (x.body) x.orbit = system.orbitOf(x.body);
         }
@@ -268,6 +273,7 @@ export class Stage {
         this.grid.update(system, settings.grid, camera, dtReal, scale);
         this.effects.update(dtReal, camera, shared);
         this.crafts.update(camera, dtReal, shared);
+        this.gorilla.update(dtReal, focus, this.views.get(focus?.id)?.pole);
         this.strays.update(settings.strayComets && dt !== 0, dtReal, shared);
     }
 

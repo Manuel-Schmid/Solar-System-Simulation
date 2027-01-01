@@ -32,6 +32,7 @@ export class Labels {
         const wanted = [];
         if (show) for (const t of stage.targets.values()) {
             t.labelled = false;
+            if (mode?.target === t) continue; // the ship marks its target itself
             if (!t.visible || t.shown === false) continue;
             if (t.type === 'dwarf' && !settings.dwarfs && t !== selected) continue;
             if (t.kind === 'probe' && !settings.probes && t !== selected) continue;
@@ -43,11 +44,13 @@ export class Labels {
                 if (!parent || a * 100 / (parent.distance * engine.pixelAngle) < (t.kind === 'craft' ? 70 : 46)) continue;
                 if (t.kind === 'craft' && parent.pixels > 400) continue;
             }
-            if (t.pixels > height * 0.16) continue; // large enough to speak for itself
+            if (t.pixels > height * (t.type === 'blackhole' ? 0.02 : 0.16)) continue; // large enough to speak for itself
             wanted.push({ t, x: (v.x + 1) / 2 * width, y: (1 - v.y) / 2 * height, rank: (t === selected ? -1 : RANK[t.type] ?? 4) + t.distance * 1e-7, hidden: this.behind(t) });
         }
         wanted.sort((a, b) => a.rank - b.rank);
-        const boxes = [], visible = new Set();
+        const boxes = [], visible = new Set(), panel = this.app.ui?.panel.el;
+        // the panel has priority over names behind it
+        if (panel && !panel.hidden && !mode) { const r = panel.getBoundingClientRect(); boxes.push([r.left, r.top, r.right, r.bottom]); }
         for (const w of wanted) {
             if (w.hidden) continue;
             const item = this.item(w.t), wide = item.width ??= item.el.offsetWidth || 60, r = Math.min(w.t.pixels, 300);
@@ -66,12 +69,12 @@ export class Labels {
 
     // hidden by the body in the middle of the picture
     behind(t) {
-        const { stage, engine, selected } = this.app;
-        for (const o of [selected, stage.target(t.data.parent), stage.target('sun')]) {
-            if (!o || o === t || o.pixels < 8) continue;
+        const { stage, engine } = this.app;
+        for (const o of stage.targets.values()) {
+            if (o === t || o.pixels < 12 || o.kind === 'craft') continue;
             const cam = engine.camera.position, d = v.copy(t.scene).sub(cam), L = d.length(); d.divideScalar(L);
             const c = o.scene.clone().sub(cam), along = c.dot(d);
-            if (along > 0 && along < L && c.addScaledVector(d, -along).length() < o.radius()) return true;
+            if (along > 0 && along < L && c.addScaledVector(d, -along).length() < o.radius() * (o.type === 'blackhole' ? 3 : 1)) return true;
         }
         return false;
     }

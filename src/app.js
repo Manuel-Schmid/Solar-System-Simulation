@@ -14,6 +14,7 @@ import { settings } from './core/store.js';
 import { Placer } from './modes/placer.js';
 import { Compare } from './modes/compare.js';
 import { Photo } from './modes/photo.js';
+import { Ship } from './modes/ship.js';
 import { Tour } from './modes/tour.js';
 import { UI } from './ui/ui.js';
 import { listen } from './ui/shortcuts.js';
@@ -60,6 +61,7 @@ export class App {
     }
 
     look(target, options = {}) {
+        this.touched = true;
         this.selected = target;
         this.overview = !!options.overview;
         this.setFollow(true);
@@ -301,8 +303,11 @@ export class App {
     toggleMode(name, make) { if (this.mode?.name === name) this.leaveMode(); else this.enterMode(name, make()); }
     toggleCompare() { this.toggleMode('sizes', () => (this.compare ??= new Compare(this))); }
     togglePhoto() { this.toggleMode('photo', () => new Photo(this)); }
-    toggleShip() { emit('toast', 'The ship is in the hangar'); }
-    toggleGorilla() { this.stage.gorilla?.toggle(); }
+    toggleShip() { this.toggleMode('ship', () => (this.ship ??= new Ship(this))); }
+    toggleGorilla() {
+        this.stage.gorilla.toggle();
+        if (this.stage.gorilla.on && !this.mode) this.look(this.selected, { distance: this.selected.radius() * 8, pitch: 0.12 });
+    }
 
     // closes one thing after the other
     escape() {
@@ -333,6 +338,7 @@ export class App {
         // the picture appears once the first maps are there, or after a few seconds on a slow line
         await Promise.race([this.stage.ready(), new Promise(r => setTimeout(r, 6000))]);
         document.body.classList.add('ready');
+        if (this.touched) return; // somebody was faster than the intro
         const target = shared?.id && this.stage.target(shared.id);
         if (target) this.look(target, { distance: shared.distance, yaw: shared.yaw, pitch: shared.pitch });
         else this.look(this.stage.target('sun'), { ...OVERVIEW, overview: true, duration: settings.reducedMotion ? 0.1 : 3.4 });
@@ -354,7 +360,7 @@ export class App {
         this.stage.locate(this.system.t, dt, dtReal);
         this.rig.nearest = this.stage.nearest;
         if (mode) mode.frame(dtReal, dt); else this.rig.update(dtReal);
-        this.stage.update(this.system.t, dt, dtReal, this.engine.camera, this.selected);
+        this.stage.update(this.system.t, dt, dtReal, this.engine.camera, mode?.target ?? this.selected);
         mode?.afterUpdate?.(dtReal, dt);
         this.tour?.frame(dtReal);
         this.engine.adapt(dtReal);
