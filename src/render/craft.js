@@ -25,7 +25,7 @@ const CRAFTS = [
     },
 ];
 
-const v = new Vector3(), A = new Vector3(), B = new Vector3();
+const Y = new Vector3(0, 1, 0), v = new Vector3(), A = new Vector3(), B = new Vector3();
 
 // ISS, Hubble, James Webb and the probes that leave the Solar System
 export class Crafts {
@@ -37,7 +37,7 @@ export class Crafts {
         this.halo = new CalmAngle(0.25);
         this.calm = new Map();
         this.sun = new DirectionalLight(0xffffff, 3);
-        this.fill = new HemisphereLight(0x8899bb, 0x223344, 0.5);
+        this.fill = new HemisphereLight(0xaab8d8, 0x334458, 1.1);
         this.group.add(this.sun, this.sun.target, this.fill);
     }
 
@@ -100,7 +100,7 @@ export class Crafts {
                 o.visible = near;
                 o.position.copy(x.scene);
                 o.scale.setScalar(x.size * 2 * entry.unit);
-                if (x.data.l2) { nearestStarDirection(x.scene, B); o.up.set(0, 1, 0); o.lookAt(B.multiplyScalar(-1).add(x.scene)); }
+                if (x.data.l2) o.quaternion.setFromUnitVectors(Y, nearestStarDirection(x.scene, B).negate()); // the shield faces the sun, the mirror the dark
                 else if (x.kind === 'craft' && earth) { o.up.copy(B.copy(x.scene).sub(earth.scene).normalize()); o.lookAt(dirToScene(x.orbit.q, B).multiplyScalar(Math.cos(x.orbit.anomaly)).add(dirToScene(x.orbit.p, new Vector3()).multiplyScalar(-Math.sin(x.orbit.anomaly))).add(x.scene)); }
                 else o.rotation.y += dt * 0.05;
             }

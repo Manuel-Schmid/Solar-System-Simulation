@@ -56,6 +56,8 @@ class Target {
         const r = (this.body?.radius ?? this.data.radius) * KM * (this.type === 'star' ? starScale(s) : s);
         return this.type === 'comet' ? Math.max(r, 3 * KM * s) : r;
     }
+    // how far the camera turns away from the lit side when it arrives
+    get phase() { return this.data.l2 ? 2.35 : 0.75; }
     sunDirection() {
         let best = null, d = Infinity;
         for (const s of this.stage.starBodies) {
@@ -195,7 +197,8 @@ export class Stage {
         lights.uStarCount.value = Math.min(MAX_STARS, stars.length);
         stars.slice(0, MAX_STARS).forEach((s, i) => {
             toScene(s.pos, v);
-            lights.uStars.value[i].set(v.x, v.y, v.z, s.radius * KM * starScale(scale));
+            // shadows use the true size of the star, an enlarged sun would wash out every eclipse
+            lights.uStars.value[i].set(v.x, v.y, v.z, s.radius * KM);
             const view = this.views.get(s.id);
             if (view) lights.uStarColors.value[i].copy(view.color).lerp(new Color(1, 1, 1), 0.55).multiplyScalar(0.95);
         });

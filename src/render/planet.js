@@ -56,8 +56,8 @@ export class PlanetView {
         load('uMap', data.cover ?? data.map);
         if (data.normal) { defines.USE_NORMAL = 1; uniforms.uNormalMap = { value: blank('#8080ff') }; load('uNormalMap', data.normal, { srgb: false }); }
         if (data.night) { defines.USE_NIGHT = 1; uniforms.uNight = { value: blank() }; load('uNight', data.night); }
-        if (data.clouds) { defines.USE_CLOUDS = 1; uniforms.uClouds = { value: blank() }; uniforms.uCloudShift = { value: 0 }; load('uClouds', data.clouds, { srgb: false }); }
-        if (data.ocean) { defines.USE_OCEAN = 1; uniforms.uOcean = { value: blank() }; load('uOcean', data.ocean, { srgb: false }); }
+        if (data.clouds) { defines.USE_CLOUDS = 1; uniforms.uClouds = { value: blank() }; uniforms.uCloudShift = { value: 0 }; load('uClouds', data.clouds, { srgb: false, gray: true }); }
+        if (data.ocean) { defines.USE_OCEAN = 1; uniforms.uOcean = { value: blank() }; load('uOcean', data.ocean, { srgb: false, gray: true }); }
         if (data.atmosphere) defines.USE_ATMOSPHERE = 1;
         if (data.banded) { defines.USE_BANDS = 1; uniforms.uBands = { value: data.banded }; }
         if (data.ring) {
@@ -199,7 +199,7 @@ export class PlanetView {
         const d = this.data;
         if (!d.hi || !canLoad8k() || this.high === high) return;
         this.high = high;
-        const maps = [['uMap', d.map, {}], ['uNight', d.night, {}], ['uClouds', d.clouds, { srgb: false }]].filter(([, n]) => n && !(d.cover && n === d.map));
+        const maps = [['uMap', d.map, {}], ['uNight', d.night, {}], ['uClouds', d.clouds, { srgb: false, gray: true }]].filter(([, n]) => n && !(d.cover && n === d.map));
         for (const [key, name, options] of maps) {
             if (high) {
                 const texture = await planetTexture(`hi/${name}`, options).catch(() => null);

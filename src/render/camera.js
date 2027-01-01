@@ -112,7 +112,7 @@ export class CameraRig {
     }
 
     // yaw under which the sunlit side of the target shows with a nice edge of darkness
-    lightYaw(target, phase = 0.75) {
+    lightYaw(target, phase = target.phase ?? 0.75) {
         const sun = target.sunDirection?.();
         return sun && sun.lengthSq() > 0 ? Math.atan2(sun.x, sun.z) + phase : this.yaw;
     }

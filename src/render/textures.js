@@ -1,4 +1,4 @@
-import { CanvasTexture, LinearMipmapLinearFilter, NoColorSpace, RepeatWrapping, SRGBColorSpace, Texture } from 'three';
+import { CanvasTexture, LinearMipmapLinearFilter, NoColorSpace, RedFormat, RepeatWrapping, SRGBColorSpace, Texture } from 'three';
 
 // Images are decoded off the main thread, so a 8k texture does not freeze the picture.
 const cache = new Map();
@@ -23,7 +23,7 @@ export function blank(color = '#000') {
     return placeholder.get(color);
 }
 
-export function loadTexture(path, { srgb = true, repeat = true } = {}) {
+export function loadTexture(path, { srgb = true, repeat = true, gray = false } = {}) {
     if (cache.has(path)) return cache.get(path);
     progress.total++;
     const job = (async () => {
@@ -34,6 +34,7 @@ export function loadTexture(path, { srgb = true, repeat = true } = {}) {
         const texture = new Texture(image);
         texture.flipY = false;
         texture.colorSpace = srgb ? SRGBColorSpace : NoColorSpace;
+        if (gray) texture.format = RedFormat; // a quarter of the memory
         if (repeat) texture.wrapS = RepeatWrapping;
         texture.minFilter = LinearMipmapLinearFilter;
         texture.anisotropy = maxAnisotropy;

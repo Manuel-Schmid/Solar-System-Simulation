@@ -3,7 +3,7 @@ import { lights, nearestStarDirection } from './lights.js';
 import { NOISE } from './shaders/common.js';
 import { KM } from './space.js';
 
-const COUNT = 2600;
+const COUNT = 5200;
 const tailGeometry = (() => {
     const g = new BufferGeometry(), seed = new Float32Array(COUNT * 4);
     for (let i = 0; i < seed.length; i++) seed[i] = Math.random();
@@ -28,9 +28,9 @@ void main() {
     if (gas) p += side * sin(age * 22. - uTime * 2.) * .012 * uLength * age;
     else p += uBack * age * age * uLength * .42;
     vec4 mv = modelViewMatrix * vec4(p, 1.); gl_Position = projectionMatrix * mv;
-    float s = uLength * (gas ? .035 : .06) * (.4 + age) * uHeight / -mv.z;
-    gl_PointSize = clamp(s, 1., 90.) * uPixel;
-    vC = (gas ? uGas : vec3(1., .86, .62)) * pow(1. - age, 1.6) * uPower * (gas ? .075 : .05) * smoothstep(0., .02, age);
+    float s = uLength * (gas ? .05 : .085) * (.35 + age) * uHeight / -mv.z;
+    gl_PointSize = clamp(s, 1., 120.) * uPixel;
+    vC = (gas ? uGas : vec3(1., .86, .62)) * pow(1. - age, 1.6) * uPower * (gas ? .026 : .017) * smoothstep(0., .02, age);
     #include <logdepthbuf_vertex>
 }`,
     fragmentShader: /* glsl */`
