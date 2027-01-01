@@ -12,8 +12,9 @@ export class Race {
     constructor(ship) {
         this.ship = ship;
         const { stage } = ship.app, saturn = stage.target('saturn'), R = saturn.radius(), pole = stage.views.get('saturn').pole;
-        const sun = saturn.sunDirection(), a = sun.clone().addScaledVector(pole, -sun.dot(pole)).normalize(), b = new Vector3().crossVectors(pole, a);
-        this.saturn = saturn;
+        const light = saturn.sunDirection(), sun = light.lengthSq() > 0 ? light : new Vector3(1, 0.2, 0.3); // the sun may be gone
+        const a = sun.clone().addScaledVector(pole, -sun.dot(pole)).normalize(), b = new Vector3().crossVectors(pole, a);
+        this.saturn = saturn; this.size = R;
         this.group = new Group();
         ship.group.add(this.group);
         const path = t => { const x = t * Math.PI * 2.2 - 0.5, r = R * (2.35 + 0.85 * Math.cos(t * Math.PI * 4)), y = R * 0.62 * Math.sin(t * Math.PI * 6 + 0.4); return a.clone().multiplyScalar(Math.cos(x) * r).addScaledVector(b, Math.sin(x) * r).addScaledVector(pole, y); };
@@ -41,6 +42,8 @@ export class Race {
     }
 
     frame(dt) {
+        // the course only fits the size it was built for
+        if (Math.abs(this.saturn.radius() / this.size - 1) > 0.02) { emit('toast', 'The planets changed their size, the race is over'); this.stop(); this.ship.race = null; return; }
         const { ship } = this, center = toScene(this.saturn.pos, new Vector3());
         const at = center.clone().negate(); // the ship as seen from Saturn
         if (this.count > 0) {

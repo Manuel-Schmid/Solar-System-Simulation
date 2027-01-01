@@ -1,5 +1,5 @@
 import { h, iconButton } from '../ui/dom.js';
-import { set, settings } from '../core/store.js';
+import { override, settings } from '../core/store.js';
 import { emit } from '../core/events.js';
 
 // flies from stop to stop and tells a story
@@ -13,12 +13,11 @@ export class Tour {
         this.playButton = iconButton('pause', 'Pause tour', () => { this.hold = !this.hold; this.sync(); });
         this.el = h('div.tour', { role: 'region', 'aria-label': tour.title }, h('header', {}, h('strong', {}, tour.title), iconButton('close', 'End tour (Esc)', () => app.stopTour())), this.text,
             h('div.tour-controls', {}, iconButton('back', 'Previous', () => this.go(this.index - 1)), this.playButton, iconButton('next', 'Next', () => this.go(this.index + 1)), this.bar));
-        this.saved = { dwarfs: settings.dwarfs, belts: settings.belts, probes: settings.probes };
     }
 
     sync() { this.playButton.replaceChildren(iconButton(this.hold ? 'play' : 'pause', '', null).firstChild); }
 
-    start() { this.app.ui.root.append(this.el); document.body.classList.add('touring'); this.go(0); }
+    start() { this.returnTime = this.app.borrowTime(5); this.returnSettings = override({ belts: true }); this.app.ui.root.append(this.el); document.body.classList.add('touring'); this.go(0); }
 
     async go(index) {
         if (index < 0) return;
@@ -29,7 +28,6 @@ export class Tour {
         this.length = s.seconds ?? Math.max(10, 4.5 + s.text.length / 17);
         this.el.classList.remove('enter'); void this.el.offsetWidth; this.el.classList.add('enter');
         this.text.textContent = s.text;
-        if (s.belts) set('belts', true);
         this.app.setStep(s.step ?? 5);
         if (!this.app.stage.target(s.target)) return this.go(index + 1);
         this.app.select(s.target, { distance: s.distance, pitch: s.pitch, yaw: s.yaw, overview: !!s.distance && s.target === 'sun', tour: true });
@@ -47,6 +45,7 @@ export class Tour {
         this.el.remove();
         document.body.classList.remove('touring');
         this.app.rig.autoSpin = 0;
-        set('dwarfs', this.saved.dwarfs); set('belts', this.saved.belts); set('probes', this.saved.probes);
+        this.returnSettings();
+        this.returnTime();
     }
 }

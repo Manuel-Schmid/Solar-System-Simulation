@@ -54,7 +54,7 @@ class Target {
     radius() {
         const s = this.stage.scale;
         if (this.size) return this.size;
-        const r = (this.body?.radius ?? this.data.radius) * KM * (this.type === 'star' ? starScale(s) : s);
+        const r = (this.body?.radius ?? this.data.radius) * KM * (this.type === 'star' || this.type === 'blackhole' ? starScale(s) : s);
         return this.type === 'comet' ? Math.max(r, 3 * KM * s) : r;
     }
     // how far the camera turns away from the lit side when it arrives
@@ -175,6 +175,7 @@ export class Stage {
     locate(t, dt, dtReal) {
         this.scale *= Math.exp(Math.log(settings.bodyScale / this.scale) * (1 - Math.exp(-dtReal * 5)));
         this.system.collisionScale = this.scale;
+        this.system.starCollisionScale = starScale(this.scale);
         for (const body of this.system.bodies) { const x = this.targets.get(body.id); if (x) x.pos = body.pos; }
         for (const x of this.targets.values()) {
             if (x.kind === 'moon') {
@@ -238,10 +239,12 @@ export class Stage {
             const pixelSize = x.distance * pixelAngle;
             view.group.visible = show;
             if (show) {
+                // bodies grow when they swallow others
+                const grown = x.body ? x.body.radius / x.data.radius : 1, round = x.type === 'star' || x.type === 'blackhole';
                 view.update({
-                    position: x.scene, scale: scale * (x.body && x.body.radius !== x.data.radius ? x.body.radius / x.data.radius : 1), t, dtReal, camera, pixelSize, pixelRatio: engine.pixelRatio, height: engine.height,
+                    position: x.scene, scale: round ? scale : scale * grown, grown, t, dtReal, camera, pixelSize, pixelRatio: engine.pixelRatio, height: engine.height,
                     velocity: x.body ? dirToScene(x.body.vel, v) : null,
-                    sunDistance: x.body ? Math.hypot(...x.body.pos.map((p, i) => p - sunPos[i])) : 0,
+                    sunDistance: x.body && sun?.type === 'star' ? Math.hypot(...x.body.pos.map((p, i) => p - sunPos[i])) : 99,
                 });
                 if (isMoon) {
                     view.faceTowards(A.copy(parent.scene).sub(x.scene).normalize());
@@ -273,7 +276,7 @@ export class Stage {
         }
 
         const shared = { t, dt: dtReal, camera, pixelAngle, pixelRatio: engine.pixelRatio, height: engine.height, scale };
-        this.belts.update({ ...shared, sunPosition: toScene(sunPos, v), visible: settings.belts && !!sun && sun.type === 'star' });
+        this.belts.update({ ...shared, sunPosition: toScene(sunPos, v), visible: settings.belts && !!system.get('sun') });
         this.sky.update(camera, dtReal, settings, engine.pixelRatio);
         this.trails.update(system, settings.trails, this.targets);
         this.vectors.update(this, settings.vectors, camera, pixelAngle);

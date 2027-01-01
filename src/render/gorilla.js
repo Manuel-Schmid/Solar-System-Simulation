@@ -12,7 +12,10 @@ export class Gorilla {
         this.on = !this.on;
         emit('toast', this.on ? 'Return to monke' : 'Bye, gorilla');
         if (!this.on || this.body) return;
-        const { scene, box, size } = await loadModel('gorilla');
+        let model;
+        try { model = await loadModel('gorilla'); } catch { this.on = false; emit('toast', 'The gorilla could not come'); return; }
+        if (this.body) return; // two quick presses
+        const { scene, box, size } = model;
         this.body = new Group();
         scene.position.set(-(box.min.x + box.max.x) / 2, -box.min.y, -(box.min.z + box.max.z) / 2);
         this.body.add(scene);

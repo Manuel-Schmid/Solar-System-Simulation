@@ -19,7 +19,7 @@ export class Placer {
         app.stage.scene.add(this.line);
         const el = app.engine.canvas;
         el.addEventListener('pointerdown', e => {
-            if (!this.template || e.button !== 0) return;
+            if (!this.template || this.start || e.button !== 0) return;
             const at = app.pointOnPlane(e.clientX, e.clientY);
             if (!at) return;
             e.stopImmediatePropagation();
@@ -43,22 +43,28 @@ export class Placer {
             this.preview();
         });
         const end = e => {
-            if (!this.template || !this.start) return;
-            if (e.type === 'pointerup') {
+            if (!this.start) return;
+            if (e.type === 'pointerup' && this.template) {
                 app.spawn(this.template, this.start, this.vel);
                 emit('toast', `${this.template.name} is on its way`);
                 emit('sound', 'launch');
             }
-            this.start = null;
-            app.rig.enabled = true;
-            this.line.visible = false;
-            app.setPaused(this.wasPaused);
+            this.release();
         };
         el.addEventListener('pointerup', end);
         el.addEventListener('pointercancel', end);
     }
 
+    release() {
+        if (!this.start) return;
+        this.start = null;
+        this.app.rig.enabled = !this.app.mode;
+        this.line.visible = false;
+        this.app.setPaused(this.wasPaused);
+    }
+
     arm(template) {
+        this.release(); // Escape in the middle of a throw
         this.template = template;
         this.app.engine.canvas.classList.toggle('placing', !!template);
         emit('placing', template);

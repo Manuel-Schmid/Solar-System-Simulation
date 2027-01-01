@@ -81,10 +81,19 @@ export class Panel {
         if (this.tab === 'facts') return this.body.replaceChildren(h('ul.facts', {}, ...(d.facts ?? []).map(f => h('li', {}, f))));
         const b = t.body;
         if (!b) return this.body.replaceChildren();
-        const base = this.base = { mass: b.mass, vel: [...b.vel], t: app.t };
-        const begin = () => { app.remember(); base.vel = [...b.vel]; };
-        const massSlider = sliderRow('Mass', { min: -3, max: 4, step: 0.01, value: 0, format: v => `× ${Number((10 ** v).toPrecision(2))}`, onstart: begin, oninput: v => app.setMass(t.id, base.mass * 10 ** v) });
-        const speedSlider = sliderRow('Speed', { min: 0, max: 2, step: 0.01, value: 1, format: v => `× ${v.toFixed(2)}`, onstart: begin, oninput: v => app.scaleVelocity(t.id, v, base.vel), onend: () => { base.vel = [...b.vel]; setTimeout(() => speedSlider.set(1), 600); } });
+        // one undo step per movement of a slider, also with the keyboard
+        this.edited = b;
+        const mass = b.mass;
+        let moving = false, factor = 1;
+        const begin = () => { if (!moving) { moving = true; app.remember(); } }, end = () => { moving = false; };
+        const massSlider = sliderRow('Mass', { min: -3, max: 4, step: 0.01, value: 0, format: v => `× ${Number((10 ** v).toPrecision(2))}`, oninput: v => { begin(); app.setMass(t.id, mass * 10 ** v); }, onend: end });
+        const speedSlider = sliderRow('Speed', { min: 0, max: 2, step: 0.01, value: 1, format: v => `× ${v.toFixed(2)}`, oninput: v => {
+            begin();
+            // relative to the last position, the body has moved on in the meantime. never exactly zero, or there is no way back
+            const next = Math.max(v, 0.001);
+            app.scaleVelocity(t.id, next / factor);
+            factor = next;
+        }, onend: () => { end(); factor = 1; setTimeout(() => speedSlider.set(1), 600); } });
         this.body.replaceChildren(h('div.change', {}, massSlider, speedSlider, h('p.hint', {}, 'The orbit line shows where your change leads.'),
             h('div.actions', {},
                 t.type !== 'star' && h('button.action', { type: 'button', onclick: () => app.ignite(t.id) }, icon('star'), 'Turn into a star'),
@@ -92,7 +101,12 @@ export class Panel {
                 h('button.action.danger', { type: 'button', onclick: () => app.destroy(t.id) }, icon('trash'), 'Destroy'))));
     }
 
-    syncSliders() { if (this.target && this.app.selected === this.target) this.refresh(); }
+    syncSliders() {
+        if (!this.target || this.app.selected !== this.target) return;
+        // after an undo the sliders belong to a body that no longer exists
+        if (this.tab === 'change' && this.target.body && this.target.body !== this.edited) this.fillBody();
+        this.refresh();
+    }
 
     refresh() {
         const t = this.target, c = this.cells;
@@ -100,7 +114,9 @@ export class Panel {
         const { system } = this.app, b = t.body, put = (k, v) => { if (c[k] && c[k].textContent !== v) c[k].textContent = v; };
         const gap = (a, p) => Math.hypot(...a.map((x, i) => x - p[i])) * AU_KM, sun = system.get('sun') ?? system.massive[0], earth = system.get('earth');
         if (t.kind === 'moon') {
-            const o = t.orbit, r = t.data.a * (1 - o.e * Math.cos(o.anomaly));
+            const o = t.orbit;
+            if (!o) return; // just appeared, it has no position yet
+            const r = t.data.a * (1 - o.e * Math.cos(o.anomaly));
             put('distance', format.distance(r, settings.unit));
             put('speed', format.speed(2 * Math.PI * t.data.a / t.data.period / 86400));
             put('mass', format.mass(t.data.mass));

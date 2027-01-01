@@ -50,7 +50,7 @@ npm run dev
 | `/` `H` `?` | search, hide the interface, help |
 | `Enter` | get into the ship, or out of it |
 
-In the ship: mouse steers, `W` `S` thrust, `A` `D` roll, `Shift` boost, `Space` brake, `Tab` next target, `R` autopilot, `J` jump, `F` scan, click or `Ctrl` fire, `B` cockpit, `G` real physics.
+In the ship: mouse steers, `W` `S` thrust, `A` `D` roll, `Shift` boost, `Space` brake, `Tab` next target, `R` autopilot, `J` jump, `F` scan, click or `Q` fire, `B` cockpit, `G` real physics.
 
 `/realistic` shows everything at its true size, `/cinematic` hides all lines.
 

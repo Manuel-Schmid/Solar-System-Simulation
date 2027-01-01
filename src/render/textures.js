@@ -1,4 +1,5 @@
 import { CanvasTexture, LinearMipmapLinearFilter, NoColorSpace, RedFormat, RepeatWrapping, SRGBColorSpace, Texture } from 'three';
+import { settings } from '../core/store.js';
 
 // Images are decoded off the main thread, so a 8k texture does not freeze the picture.
 const cache = new Map();
@@ -30,9 +31,16 @@ export function loadTexture(path, { srgb = true, repeat = true, gray = false } =
         const response = await fetch(`${import.meta.env.BASE_URL}${path}`);
         if (!response.ok) throw new Error(`${path}: ${response.status}`);
         const blob = await response.blob();
-        const image = await createImageBitmap(blob, { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+        let image, flipped = true;
+        try { image = await createImageBitmap(blob, { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); } catch {
+            // older browsers do not know the options
+            image = new Image();
+            image.src = URL.createObjectURL(blob);
+            await image.decode();
+            flipped = false;
+        }
         const texture = new Texture(image);
-        texture.flipY = false;
+        texture.flipY = !flipped;
         texture.colorSpace = srgb ? SRGBColorSpace : NoColorSpace;
         if (gray) texture.format = RedFormat; // a quarter of the memory
         if (repeat) texture.wrapS = RepeatWrapping;
@@ -40,7 +48,7 @@ export function loadTexture(path, { srgb = true, repeat = true, gray = false } =
         texture.anisotropy = maxAnisotropy;
         texture.needsUpdate = true;
         // the pixels live on the graphics card after the upload, no need to keep a copy
-        texture.onUpdate = () => { image.close(); texture.onUpdate = null; };
+        texture.onUpdate = () => { image.close?.(); if (!flipped) URL.revokeObjectURL(image.src); texture.onUpdate = null; };
         return texture;
     })();
     job.catch(error => { cache.delete(path); console.warn('texture failed', error); })
@@ -50,7 +58,9 @@ export function loadTexture(path, { srgb = true, repeat = true, gray = false } =
 }
 
 export const planetTexture = (name, options) => loadTexture(`textures/${name}.webp`, options);
-export const canLoad8k = () => maxSize >= 8192;
+// a 8k map takes 170 MB of graphics memory. phones close the page when that gets too much
+const small = globalThis.matchMedia?.('(pointer: coarse)').matches || (navigator.deviceMemory ?? 8) < 4;
+export const canLoad8k = () => maxSize >= 8192 && (!small || settings.quality === 'ultra');
 
 // large maps are counted, because the main view and the size comparison may show the same one
 const users = new Map();

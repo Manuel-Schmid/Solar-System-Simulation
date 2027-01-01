@@ -64,6 +64,7 @@ export class Effects {
         const group = new Group().add(points, glow);
         group.traverse(o => { o.renderOrder = 6; });
         this.group.add(group);
+        if (this.list.length >= 16) this.list[0].age = Infinity; // a battle must not slow everything down
         this.list.push({ group, shared, follow, offset: follow ? pos.map((x, i) => x - follow.pos[i]) : pos, age: 0, life });
     }
 

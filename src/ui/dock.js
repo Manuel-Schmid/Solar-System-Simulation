@@ -10,7 +10,12 @@ export class Dock {
         this.strip = h('nav.strip', { 'aria-label': 'Bodies' });
         this.date = h('button.date', { type: 'button', title: 'Choose a date', onclick: () => this.openPicker() });
         this.clock = h('span.clock');
-        this.picker = h('input.picker', { type: 'date', tabIndex: -1, 'aria-label': 'Date', onchange: e => { const d = new Date(`${e.target.value}T12:00:00Z`); if (!Number.isNaN(d.getTime())) app.goTo(dateToDays(d)); } });
+        this.picker = h('input.picker', { type: 'date', tabIndex: -1, 'aria-label': 'Date', onchange: e => {
+            // while a year is typed the field already reports 0002, 0020 and 0202
+            clearTimeout(this.typing);
+            const go = () => { const d = new Date(`${e.target.value}T12:00:00Z`); if (!Number.isNaN(d.getTime())) app.goTo(dateToDays(d)); };
+            if (e.target.value.startsWith('0')) this.typing = setTimeout(go, 1200); else go();
+        } });
         this.now = h('button.now', { type: 'button', onclick: () => app.now() }, 'Now');
         this.playButton = iconButton('pause', 'Pause (Space)', () => app.setPaused(!app.paused), { className: 'icon-button play' });
         this.label = h('output.rate');

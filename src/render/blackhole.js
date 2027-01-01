@@ -52,13 +52,15 @@ void main() {
     gl_FragColor = vec4(col, edge);
 }`;
 
+const QUAD = new PlaneGeometry(2, 2); // shared by all black holes
+
 export class BlackHoleView {
     constructor(data) {
         this.data = data;
         this.group = new Group();
         this.color = new Color(1, 0.7, 0.4);
         this.pole = new Vector3(0.12, 1, 0.08).normalize();
-        this.mesh = new Mesh(new PlaneGeometry(2, 2), new ShaderMaterial({
+        this.mesh = new Mesh(QUAD, new ShaderMaterial({
             transparent: true, depthWrite: false, fragmentShader,
             vertexShader: `#include <common>
 #include <logdepthbuf_pars_vertex>
@@ -76,8 +78,8 @@ uniform float uWorld; varying vec2 vP; void main() { vP = position.xy; vec4 mv =
         this.group.add(this.mesh);
     }
 
-    update({ position, scale, camera, pixelSize }) {
-        const r = this.radius = this.data.radius * KM * starScale(scale);
+    update({ position, scale, grown = 1, camera, pixelSize }) {
+        const r = this.radius = this.data.radius * KM * starScale(scale) * grown;
         this.group.position.copy(position);
         const u = this.mesh.material.uniforms;
         u.uWorld.value = Math.max(r * 22, pixelSize * 12);

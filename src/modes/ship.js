@@ -1,6 +1,6 @@
 import {
     AdditiveBlending, BufferAttribute, BufferGeometry, Color, ConeGeometry, CylinderGeometry, Group, InstancedMesh, LineSegments, Matrix4, Mesh, MeshBasicMaterial,
-    MeshStandardMaterial, PointLight, Quaternion, ShaderMaterial, Vector3,
+    MeshStandardMaterial, Quaternion, ShaderMaterial, Vector3,
 } from 'three';
 import { AU_KM, AUD_TO_KMS, GM_SUN, SUN_MASS } from '../sim/constants.js';
 import { osculatingOrbit } from '../sim/kepler.js';
@@ -53,7 +53,6 @@ export class Ship {
             this.hull.add(scene);
             this.model = scene;
         }).catch(() => emit('toast', 'The ship could not be loaded'));
-        this.glow = new PointLight('#4aa8ff', 0, 0, 0);
     }
 
     get length() { return 1e-4 * this.app.stage.scale; }
@@ -153,8 +152,7 @@ gl_FragColor = vec4(vec3(.55, .72, 1.) * vA * uOpacity, 1.); }`,
         this.from = start;
         stage.scene.add(this.group, this.orbit.mesh);
         rig.enabled = false;
-        this.timeStep = app.step;
-        app.setStep(1);
+        this.returnTime = app.borrowTime(1);
         // start close to what you were looking at, on its bright side
         const near = start.type === 'star' || app.overview ? stage.target('earth') ?? start : start, r = near.radius();
         const yaw = rig.lightYaw(near, 0.9), side = new Vector3(Math.sin(yaw), 0.18, Math.cos(yaw)).normalize();
@@ -187,9 +185,8 @@ gl_FragColor = vec4(vec3(.55, .72, 1.) * vA * uOpacity, 1.); }`,
         sound.engine(false);
         app.rig.enabled = true;
         app.rig.fov = this.fov;
-        app.setStep(this.timeStep);
-        const near = this.nearestBody() ?? app.stage.target('sun');
-        app.look(app.stage.target(near.id) ?? app.stage.target('sun'), { duration: 1.4 });
+        this.returnTime();
+        app.look(this.nearestBody() ?? app.fallback(), { duration: 1.4 });
     }
 
     listen() {
@@ -199,6 +196,9 @@ gl_FragColor = vec4(vec3(.55, .72, 1.) * vA * uOpacity, 1.); }`,
         this.off = [
             add(window, 'keyup', e => this.keys.delete(e.code)),
             add(window, 'blur', () => { this.keys.clear(); aim(0, 0); }),
+            add(document, 'visibilitychange', () => { this.keys.clear(); aim(0, 0); }),
+            // a button that keeps the focus would be pressed again by Space
+            add(this.hud.el, 'click', () => document.activeElement?.blur()),
             add(window, 'pointermove', e => {
                 if (e.pointerType === 'touch') { if (touch?.id === e.pointerId) aim((e.clientX - touch.x) / 90, (e.clientY - touch.y) / 90); return; }
                 // over a button the ship flies straight on
@@ -214,6 +214,9 @@ gl_FragColor = vec4(vec3(.55, .72, 1.) * vA * uOpacity, 1.); }`,
                 if (!stage.targets.has(this.ref.id)) { const now = this.pos; this.ref = this.nearestBody(now) ?? this.ref; this.rel.set(...now.map((x, i) => x - this.ref.pos[i])); }
                 this.ref = stage.target(this.ref.id) ?? this.ref;
                 this.target = stage.target(this.target?.id) ?? null;
+                this.auto = this.auto && (stage.target(this.auto.id) ?? null);
+                if (this.warp) this.warp.target = stage.target(this.warp.target.id) ?? this.warp.target;
+                if (this.race && stage.target('saturn') !== this.race.saturn) { this.race.stop(); this.race = null; }
             }),
         ];
     }
@@ -229,7 +232,7 @@ gl_FragColor = vec4(vec3(.55, .72, 1.) * vA * uOpacity, 1.); }`,
             case 'KeyG': if (first) this.togglePhysics(); return true;
             case 'Tab': this.nextTarget(e.shiftKey ? -1 : 1); return true;
             case 'Enter': if (first) this.app.toggleShip(); return true;
-            case 'KeyW': case 'KeyA': case 'KeyS': case 'KeyD': case 'KeyF': case 'Space': case 'ArrowUp': case 'ArrowDown': case 'ArrowLeft': case 'ArrowRight':
+            case 'KeyW': case 'KeyA': case 'KeyS': case 'KeyD': case 'KeyF': case 'KeyQ': case 'Space': case 'ArrowUp': case 'ArrowDown': case 'ArrowLeft': case 'ArrowRight':
             case 'ShiftLeft': case 'ShiftRight': case 'ControlLeft': case 'ControlRight': return true;
             default: return false;
         }
@@ -244,10 +247,11 @@ gl_FragColor = vec4(vec3(.55, .72, 1.) * vA * uOpacity, 1.); }`,
 
     nextTarget(by) {
         const list = [...this.app.stage.targets.values()].filter(t => ['star', 'planet', 'dwarf', 'comet', 'blackhole'].includes(t.type)), i = list.indexOf(this.target);
-        this.setTarget(list[(i + by + list.length) % list.length]);
+        if (list.length) this.setTarget(list[(i + by + list.length) % list.length]);
     }
 
     toggleAuto() {
+        if (this.warp || this.race) return;
         if (!this.target) return emit('toast', 'Pick a target first (Tab)');
         if (this.physics) this.togglePhysics();
         this.auto = this.auto ? null : this.target;
@@ -256,11 +260,13 @@ gl_FragColor = vec4(vec3(.55, .72, 1.) * vA * uOpacity, 1.); }`,
 
     // real physics: no brakes, no speed limit, only thrust and gravity
     togglePhysics() {
+        if (this.warp || this.race) return;
+        if (!this.physics && !this.app.system.massive.length) return emit('toast', 'There is nothing left that could pull you');
         this.physics = !this.physics;
         this.auto = null;
         if (this.physics) {
             const p = this.pos, body = this.ref.body ?? this.app.system.get(this.ref.data.parent ?? 'earth') ?? this.app.system.massive[0];
-            const r = p.map((x, i) => x - body.pos[i]), R = Math.hypot(...r), fwd = this.forward(), f = [fwd.x, -fwd.z, fwd.y];
+            const r = p.map((x, i) => x - body.pos[i]), R = Math.hypot(...r), fwd = this.forward(), f = [fwd.x + 1e-6, -fwd.z + 1e-6, fwd.y];
             // start on a round orbit in the direction you are looking
             const radial = f.reduce((s, x, i) => s + x * r[i], 0) / R / R, t = f.map((x, i) => x - r[i] * radial), T = Math.hypot(...t) || 1, c = Math.sqrt(GM_SUN * body.mass / SUN_MASS / R);
             this.vel = body.vel.map((x, i) => x + t[i] / T * c);
@@ -490,7 +496,7 @@ gl_FragColor = vec4(vec3(.55, .72, 1.) * vA * uOpacity, 1.); }`,
 
     updateBolts(dt, L) {
         this.cool -= dt;
-        const firing = this.down('ControlLeft', 'ControlRight') || (this.down('Fire') && performance.now() - this.press > 140) || this.down('FireButton');
+        const firing = this.down('KeyQ', 'ControlLeft', 'ControlRight') || (this.down('Fire') && performance.now() - this.press > 140) || this.down('FireButton');
         if (firing && this.cool <= 0 && this.bolts.length < BOLTS * 2 - 2) {
             this.cool = 0.13;
             const dir = this.forward(new Vector3());

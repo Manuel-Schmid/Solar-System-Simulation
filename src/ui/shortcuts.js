@@ -6,7 +6,7 @@ export const SHORTCUTS = [
     ['Time', [['Space', 'pause'], ['← →', 'slower, faster'], ['Backspace', 'turn time around']]],
     ['Show', [['O', 'orbits'], ['I', 'names'], ['V', 'forces'], ['T', 'trails'], ['G', 'gravity grid'], ['K', 'constellations, grid'], ['L', 'real light'], ['Q', 'quality'], ['U', 'unit of distance']]],
     ['Change the selected body', [['S F', 'slower, faster'], ['N M', 'half, double mass'], ['.', 'turn into a star'], ['Ctrl Z', 'undo'], ['P', 'repair everything']]],
-    ['Spaceship', [['Enter', 'get in or out'], ['W S', 'thrust'], ['A D', 'roll'], ['Mouse', 'steer'], ['Shift', 'boost'], ['Ctrl', 'fire'], ['Space', 'brake'], ['R', 'autopilot'], ['J', 'jump to the target'], ['B', 'cockpit'], ['F', 'scan'], ['Tab', 'next target']]],
+    ['Spaceship', [['Enter', 'get in or out'], ['W S', 'thrust'], ['A D', 'roll'], ['Mouse', 'steer'], ['Shift', 'boost'], ['Q', 'fire'], ['Space', 'brake'], ['R', 'autopilot'], ['J', 'jump to the target'], ['B', 'cockpit'], ['F', 'scan'], ['Tab', 'next target']]],
 ];
 
 const ORDER = ['sun', 'mercury', 'venus', 'earth', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune', 'pluto'];
@@ -14,13 +14,26 @@ const ORDER = ['sun', 'mercury', 'venus', 'earth', 'mars', 'jupiter', 'saturn', 
 // the keys of the first version still do what they did
 export function listen(app) {
     const { ui } = app;
+    // Shift alone locks the camera to the Sun. as part of another key (? and / need it on many keyboards)
+    // or while dragging it means something else
+    let shift = false;
+    addEventListener('keyup', e => {
+        if (e.key !== 'Shift' || !shift) return;
+        shift = false;
+        if (app.mode || app.tour || app.selected.type === 'star') return;
+        app.setSunLock(!app.rig.sunLock);
+        emit('toast', app.rig.sunLock ? 'Camera keeps its angle to the Sun' : 'Camera is free');
+    });
+    addEventListener('pointerdown', () => { shift = false; });
+    addEventListener('blur', () => { shift = false; });
     addEventListener('keydown', e => {
+        shift = e.key === 'Shift' && !e.repeat;
         if (e.target.closest?.('input:not([type=range]):not([type=checkbox]), textarea, select')) return;
         const key = e.key.toLowerCase();
         if (key === 'escape') return app.escape();
         if (app.mode?.key?.(e)) { e.preventDefault(); return; }
         if (e.ctrlKey || e.metaKey) {
-            if (key === 'z') { e.preventDefault(); app.undo(); }
+            if (key === 'z' && !app.mode) { e.preventDefault(); app.undo(); }
             if (key === 'k') { e.preventDefault(); ui.search.open(); }
             return;
         }
@@ -32,6 +45,8 @@ export function listen(app) {
             e.preventDefault();
             return void app.select(id, e.altKey ? { pitch: 1.5, distance: (app.stage.target(id)?.radius() ?? 1) * 16 } : {});
         }
+        // nothing may change while another picture covers it
+        if (app.mode && ['s', 'f', 'n', 'm', '.', 'p', 'e'].includes(key)) return;
         switch (key) {
             case ' ': if (onControl && e.target.tagName !== 'INPUT') e.target.blur(); e.preventDefault(); app.setPaused(!app.paused); break;
             case 'arrowleft': if (e.target.type === 'range') return; app.changeStep(-1); break;
@@ -45,8 +60,7 @@ export function listen(app) {
             case 'c': app.select('sun'); break;
             case 'j': app.select('jwst'); break;
             case 'x': app.showTop(); break;
-            case 'e': app.rig.flight = null; app.setFollow(!app.follow); break;
-            case 'shift': if (!e.repeat && app.selected.type !== 'star') { app.setSunLock(!app.rig.sunLock); say(app.rig.sunLock ? 'Camera keeps its angle to the Sun' : 'Camera is free'); } break;
+            case 'e': app.rig.cancel(); app.setFollow(!app.follow); break;
             case 'o': flip('orbits', 'Orbits'); break;
             case 'i': flip('labels', 'Names'); break;
             case 'v': flip('vectors', 'Forces'); break;

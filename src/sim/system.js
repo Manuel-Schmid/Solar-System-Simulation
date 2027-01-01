@@ -23,6 +23,7 @@ export class System {
         this.t = 0;
         this.modified = false;
         this.collisionScale = 1;
+        this.starCollisionScale = null; // stars are enlarged less than planets
         this.onCollision = null;
     }
 
@@ -144,6 +145,8 @@ export class System {
         const sign = Math.sign(dt);
         let left = Math.abs(dt);
         const start = this.t;
+        // something may have been put right into something else
+        if (this.modified) for (let i = 0; i < 50 && this.collide(); i++);
         for (let i = 0; i < MAX_SUBSTEPS && left > 1e-12; i++) {
             const h = Math.min(left, this.safeStep());
             this.step(h * sign);
@@ -157,11 +160,13 @@ export class System {
         for (let i = 0; i < this.massive.length; i++) {
             for (let j = i + 1; j < this.massive.length; j++) {
                 const a = this.massive[i], b = this.massive[j];
-                const reach = (a.radius + b.radius) * this.collisionScale / AU_KM;
+                const size = x => x.radius * (x.type === 'star' || x.type === 'blackhole' ? this.starCollisionScale ?? this.collisionScale : this.collisionScale);
+                const reach = (size(a) + size(b)) / AU_KM;
                 const d = Math.hypot(a.pos[0] - b.pos[0], a.pos[1] - b.pos[1], a.pos[2] - b.pos[2]);
-                if (d < reach) { this.merge(a, b); return; }
+                if (d < reach) { this.merge(a, b); return true; }
             }
         }
+        return false;
     }
 
     // the heavier body swallows the lighter one, mass and momentum are kept

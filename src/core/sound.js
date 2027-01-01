@@ -11,7 +11,8 @@ function noise(seconds) {
 }
 
 function start() {
-    if (ctx) return ctx.resume();
+    if (ctx) return void ctx.resume().catch(() => {});
+    if (!globalThis.AudioContext) return;
     ctx = new AudioContext();
     master = ctx.createGain();
     master.gain.value = 0;

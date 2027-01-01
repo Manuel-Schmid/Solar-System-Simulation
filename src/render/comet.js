@@ -74,6 +74,8 @@ void main() {
     gl_FragColor = vec4(vec3(.34, .31, .28) * (.5 + n) * (max(dot(N, uSun), 0.) * 1.3 + .03), 1.); }`,
 };
 
+// every comet uses the same shapes
+const ROCK = new IcosahedronGeometry(1, 12), QUAD = new PlaneGeometry(2, 2);
 const away = new Vector3();
 
 export class CometView {
@@ -82,9 +84,9 @@ export class CometView {
         this.group = new Group();
         this.pole = new Vector3(0, 1, 0);
         const gas = { value: new Color(data.color ?? '#9fe3ff') }, power = { value: 0 };
-        this.nucleus = new Mesh(new IcosahedronGeometry(1, 12), new ShaderMaterial({ ...rock, uniforms: { uSun: { value: new Vector3() } } }));
+        this.nucleus = new Mesh(ROCK, new ShaderMaterial({ ...rock, uniforms: { uSun: { value: new Vector3() } } }));
         const extra = { transparent: true, depthWrite: false, blending: AdditiveBlending };
-        this.coma = new Mesh(new PlaneGeometry(2, 2), new ShaderMaterial({ ...coma, ...extra, uniforms: { uSize: { value: 1 }, uGas: gas, uPower: power } }));
+        this.coma = new Mesh(QUAD, new ShaderMaterial({ ...coma, ...extra, uniforms: { uSize: { value: 1 }, uGas: gas, uPower: power } }));
         this.tail = new Points(tailGeometry, new ShaderMaterial({
             ...tail, ...extra,
             uniforms: { uAway: { value: new Vector3() }, uBack: { value: new Vector3() }, uLength: { value: 1 }, uTime: lights.uTime, uPixel: { value: 1 }, uHeight: { value: 800 }, uPower: power, uGas: gas },

@@ -27,6 +27,9 @@ import { readLink } from './core/link.js';
 const MAX_UNDO = 20;
 export const OVERVIEW = { distance: 520, yaw: 0.5, pitch: 0.62 };
 
+// the living version of a target, targets are replaced when a body changes its nature
+const stageTarget = (app, target) => target && app.stage.target(target.id);
+
 // The state of the program: what time it is, what you look at and what you changed
 export class App {
     constructor(container, overlay) {
@@ -67,8 +70,16 @@ export class App {
         return this.look(target, options);
     }
 
+    // something to look at, whatever has happened. the probes are always out there
+    fallback() {
+        const { stage } = this, same = stage.target(this.selected?.id);
+        return same ?? stage.target('sun') ?? [...stage.targets.values()].find(x => x.kind === 'body') ?? stage.target('voyager1');
+    }
+
     look(target, options = {}) {
+        target = stageTarget(this, target) ?? this.fallback();
         this.touched = true;
+        this.task = null; // a scenario that waited for its flight is off
         this.selected = target;
         this.overview = !!options.overview;
         this.setFollow(true);
@@ -85,8 +96,8 @@ export class App {
         emit('toast', on ? 'Camera follows' : 'Camera stays where it is');
     }
 
-    showAll() { return this.select(this.stage.target('sun') ? 'sun' : this.system.bodies[0]?.id, { ...OVERVIEW, overview: true }); }
-    showTop() { return this.select(this.stage.target('sun') ? 'sun' : this.system.bodies[0]?.id, { distance: 1100, pitch: 1.55, yaw: 0, overview: true }); }
+    showAll() { return this.select(this.stage.target('sun') ? 'sun' : this.fallback().id, { ...OVERVIEW, overview: true }); }
+    showTop() { return this.select(this.stage.target('sun') ? 'sun' : this.fallback().id, { distance: 1100, pitch: 1.55, yaw: 0, overview: true }); }
 
     setSunLock(on) { this.rig.setSunLock(on); emit('camera'); }
 
@@ -106,7 +117,6 @@ export class App {
     }
 
     tap(x, y, event) {
-        if (this.onPlace?.(x, y, event)) return;
         if (this.mode) return this.mode.tap?.(x, y, event);
         const t = this.pick(x, y);
         if (t && (t !== this.selected || this.overview)) this.select(t.id);
@@ -117,11 +127,19 @@ export class App {
     get t() { return this.system.t; }
 
     setPaused(paused) { if (this.paused !== paused) { this.paused = paused; emit('time'); } }
+    // a mode may run time differently. the returned function restores speed and pause
+    borrowTime(step) {
+        const before = [this.step, this.paused];
+        this.setStep(step);
+        return () => { [this.step, this.paused] = before; emit('time'); };
+    }
     setStep(step) { this.step = step; this.paused = false; emit('time'); }
     changeStep(by) { this.setStep(nextStep(this.step, by)); }
 
     // real positions for that date. changes you made are lost, undo brings them back
     goTo(t, { keepStep = true } = {}) {
+        if (!Number.isFinite(t)) return;
+        this.task = null;
         if (this.system.modified) this.remember();
         const changed = this.system.modified;
         this.system.reset(t);
@@ -141,17 +159,16 @@ export class App {
     }
 
     reselect() {
-        const t = this.stage.target(this.selected?.id) ?? this.stage.target('sun') ?? [...this.stage.targets.values()].find(x => x.kind === 'body');
-        if (!t) return;
-        const gone = t.id !== this.selected?.id;
+        const t = this.fallback(), gone = t.id !== this.selected?.id;
         this.selected = t;
-        if (gone) this.rig.flyTo(t); else this.rig.target = t;
+        if (gone) { this.overview = false; this.rig.flyTo(t); } else this.rig.target = t;
         emit('select', t);
     }
 
     // ---- sandbox
 
     remember() {
+        this.task = null; // you changed something, an experiment that is still on its way would find another system
         this.history.push(this.system.snapshot());
         if (this.history.length > MAX_UNDO) this.history.shift();
         emit('changed');
@@ -170,11 +187,11 @@ export class App {
     setMass(id, kg) { const b = this.system.get(id); if (b) { b.mass = kg; if (b.massless) { b.massless = false; this.system.reindex(); } this.touch(); } }
 
     // speed relative to what the body orbits
-    scaleVelocity(id, factor, base) {
+    scaleVelocity(id, factor) {
         const b = this.system.get(id), p = b && this.system.primaryOf(b);
         if (!b) return;
-        const around = p?.vel ?? [0, 0, 0], from = base ?? b.vel;
-        b.vel = from.map((v, i) => around[i] + (v - around[i]) * factor);
+        const around = p?.vel ?? [0, 0, 0];
+        b.vel = b.vel.map((v, i) => around[i] + (v - around[i]) * factor);
         this.touch();
     }
 
@@ -222,7 +239,8 @@ export class App {
         this.boom(b, 12);
         this.system.remove(id);
         this.stage.sync();
-        if (this.selected?.id === id) this.reselect();
+        // its moons are gone too
+        if (this.stage.target(this.selected?.id) !== this.selected) this.reselect();
         emit('sound', 'impact');
         emit('changed');
     }
@@ -246,7 +264,11 @@ export class App {
         this.stage.effects.explode({ pos, follow: winner, size: Math.max(r * 5, 0.3), color: loser.data.color });
         this.stage.views.get(winner.id)?.hit?.(dirToScene(pos.map((x, i) => x - winner.pos[i])), loser.radius / winner.radius * 1.5);
         this.stage.sync();
-        if (this.selected?.id === loser.id) { this.selected = this.stage.target(winner.id); this.rig.flyTo(this.selected); emit('select', this.selected); }
+        if (this.stage.target(this.selected?.id) !== this.selected) {
+            if (this.selected.id === loser.id || this.selected.data.parent === loser.id) this.selected = this.stage.target(winner.id) ?? this.selected;
+            this.reselect();
+            if (!this.mode) this.rig.flyTo(this.selected);
+        }
         const near = this.stage.target(winner.id);
         if (near && near.pixels > 5) this.rig.shake = 1;
         emit('toast', `${loser.name} crashed into ${winner.name} on ${formatDate(this.t)}`);
@@ -262,7 +284,11 @@ export class App {
         if (!this.stage.target(s.view.target)) return;
         this.setStep(3);
         emit('toast', s.title);
-        await this.look(this.stage.target(s.view.target), { ...s.view, overview: s.view.target === 'sun' && s.view.distance > 200 });
+        const flight = this.look(this.stage.target(s.view.target), { ...s.view, overview: s.view.target === 'sun' && s.view.distance > 200 }), task = this.task = {};
+        await flight;
+        // somebody did something else in the meantime
+        if (this.task !== task || this.mode || this.tour) return;
+        this.task = null;
         s.run(this);
         this.setStep(s.step);
         emit('scenario', s);
@@ -274,7 +300,7 @@ export class App {
         this.goTo(dateToDays(new Date(event.date)));
         this.stage.locate(this.t, 0, 0.016);
         this.setStep(event.step);
-        const target = this.stage.target(event.target), view = { distance: event.distance, pitch: event.pitch, overview: event.target === 'sun' };
+        const target = this.stage.target(event.target) ?? this.fallback(), view = { distance: event.distance, pitch: event.pitch, overview: event.target === 'sun' };
         if (event.sunny) Object.assign(view, { yaw: this.rig.lightYaw(target, 0.3), pitch: 0.25 });
         if (event.sunLine) Object.assign(view, { yaw: this.rig.lightYaw(target, Math.PI + 0.06), pitch: 0.06 });
         emit('toast', event.title);
@@ -308,6 +334,7 @@ export class App {
     stopTour() { const t = this.tour; this.tour = null; t?.stop(); }
 
     enterMode(name, mode) {
+        this.task = null;
         this.stopTour();
         while (this.mode) this.leaveMode();
         mode.name = name;
@@ -320,7 +347,7 @@ export class App {
         const mode = this.modes.pop();
         mode?.leave?.();
         emit('mode', this.mode?.name ?? null);
-        if (this.selected) emit('select', this.selected);
+        this.reselect();
     }
 
     toggleMode(name, make) { if (this.mode?.name === name) this.leaveMode(); else this.enterMode(name, make()); }
@@ -364,6 +391,8 @@ export class App {
         if (shared?.step) this.step = shared.step;
         emit('time');
         this.run();
+        // a link pasted into the address bar of the open app
+        addEventListener('hashchange', () => this.followLink());
         // the picture appears once the first maps are there, or after a few seconds on a slow line
         await Promise.race([Promise.all([this.stage.ready(), this.engine.warmUp().catch(() => {})]), new Promise(r => setTimeout(r, 6000))]);
         document.body.classList.add('ready');
@@ -372,6 +401,17 @@ export class App {
         if (target) this.look(target, { distance: shared.distance, yaw: shared.yaw, pitch: shared.pitch });
         else this.look(this.stage.target('sun'), { ...OVERVIEW, overview: true, duration: settings.reducedMotion ? 0.1 : 3.4 });
         this.greet();
+    }
+
+    followLink() {
+        const link = readLink(), target = link && this.stage.target(link.id);
+        if (!link || (link.t === undefined && !target)) return;
+        this.stopTour();
+        if (this.mode) this.leaveMode();
+        if (link.t !== undefined) this.goTo(link.t);
+        if (link.step) this.setStep(link.step);
+        this.stage.locate(this.t, 0, 0.016);
+        if (target) this.look(target, { distance: link.distance, yaw: link.yaw, pitch: link.pitch });
     }
 
     // three short hints on the very first visit
@@ -386,8 +426,16 @@ export class App {
         this.engine.renderer.setAnimationLoop(now => {
             const dt = Math.min(0.1, Math.max(0.0001, (now - last) / 1000));
             last = now;
-            this.frame(dt);
+            try { this.frame(dt); this.failures = 0; } catch (error) { this.recover(error); }
         });
+    }
+
+    // one bad frame must not stop the picture. if it happens again and again, go back to something that works
+    recover(error) {
+        this.failures = (this.failures ?? 0) + 1;
+        if (this.failures === 1) console.error(error);
+        if (this.failures === 30) { try { this.stopTour(); while (this.mode) this.leaveMode(); } catch { this.modes.length = 0; this.engine.show(null); this.rig.enabled = true; } }
+        if (this.failures === 60) { try { this.history.length = 0; this.now(); this.showAll(); emit('toast', 'Something went wrong, everything is repaired'); } catch { /* tried everything */ } }
     }
 
     frame(dtReal) {

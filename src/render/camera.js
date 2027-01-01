@@ -65,7 +65,7 @@ export class CameraRig {
             if (moved < 4) return;
             if (pointers.size === 2) {
                 const [a, b] = [...pointers.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
-                if (pinch) this.zoom(Math.log(pinch / d) * 1.4);
+                if (pinch > 1 && d > 1) this.zoom(Math.log(pinch / d) * 1.4);
                 pinch = d;
                 this.drag(dx / 2, dy / 2);
             } else if (p.button === 2 || e.shiftKey) this.slide(dx, dy);
@@ -79,6 +79,7 @@ export class CameraRig {
         };
         el.addEventListener('pointerup', up);
         el.addEventListener('pointercancel', up);
+        el.addEventListener('lostpointercapture', e => pointers.delete(e.pointerId));
         el.addEventListener('contextmenu', e => e.preventDefault());
         el.addEventListener('wheel', e => {
             e.preventDefault();
@@ -93,13 +94,13 @@ export class CameraRig {
 
     drag(dx, dy) {
         // close to the ground a drag moves the ground, not the whole globe
-        const k = Math.min(1, 0.12 + this.height / this.radius() * 0.6) * 4.2 / this.element.clientHeight;
+        const k = Math.min(1, 0.12 + this.height / this.radius() * 0.6) * 4.2 / (this.element.clientHeight || 1);
         this.yawGoal -= dx * k;
         this.pitchGoal = Math.max(-1.55, Math.min(1.55, this.pitchGoal + dy * k));
     }
 
     slide(dx, dy) {
-        const k = 2 * Math.tan(this.fov * Math.PI / 360) * (this.height + this.radius()) / this.element.clientHeight;
+        const k = 2 * Math.tan(this.fov * Math.PI / 360) * (this.height + this.radius()) / (this.element.clientHeight || 1);
         const x = new Vector3().setFromMatrixColumn(this.camera.matrixWorld, 0), y = new Vector3().setFromMatrixColumn(this.camera.matrixWorld, 1);
         this.panGoal.addScaledVector(x, -dx * k).addScaledVector(y, dy * k);
         const max = 20 * (this.height + this.radius());
@@ -107,6 +108,7 @@ export class CameraRig {
     }
 
     zoom(amount) {
+        if (!Number.isFinite(amount)) return;
         const r = this.radius();
         if (amount > 0 && this.heightGoal >= 12000 && !this.flight) { this.push = (this.push ?? 0) + amount; if (this.push > 0.5) { this.push = 0; this.onEdge?.(); } } else this.push = 0;
         this.heightGoal = Math.min(12000, Math.max(r * (this.target?.closest ?? 0.06), this.heightGoal * Math.exp(amount)));
@@ -120,6 +122,8 @@ export class CameraRig {
 
     flyTo(target, { distance, yaw, pitch, duration, instant = false } = {}) {
         const r = target.radius(), narrow = Math.max(1, 1.15 / this.camera.aspect), w1 = distance ? distance * Math.max(1, 1 / this.camera.aspect) ** 0.5 : r * (target.view ?? 3.6) * narrow;
+        // links and callers may ask for anything, the camera stays outside of the body and inside the system
+        const far = Math.min(13000, Math.max(w1, r * 1.05));
         const old = this.target;
         const from = { target: old, focus: [...this.focus], offset: this.focus.map((f, i) => f - (old?.position()[i] ?? 0) + this.panAU()[i]) };
         const yawFrom = this.sunLock ? this.yaw + this.lockAngle() : this.yaw;
@@ -127,20 +131,29 @@ export class CameraRig {
         this.target = target;
         this.yaw = yawFrom;
         this.yawGoal = yawFrom + turn((yaw ?? this.lightYaw(target)) - yawFrom);
-        this.pitchGoal = pitch ?? 0.22;
+        this.pitchGoal = Math.max(-1.55, Math.min(1.55, pitch ?? 0.22));
         this.pan.set(0, 0, 0); this.panGoal.set(0, 0, 0);
         if (instant) {
             this.yaw = this.yawGoal; this.pitch = this.pitchGoal;
-            this.height = this.heightGoal = Math.max(w1 - r, r * 0.05);
-            this.flight = null;
+            this.height = this.heightGoal = Math.max(far - r, r * 0.05);
+            this.cancel();
             return Promise.resolve();
         }
         const to = target.position(), d = Math.hypot(...to.map((x, i) => x - this.focus[i])) * UNITS;
-        const path = smoothPath(this.height + (old?.radius() ?? 1), w1, d);
+        const path = smoothPath(this.height + (old?.radius() ?? 1), far, d);
         this.flight?.done?.();
         return new Promise(done => {
-            this.flight = { from, path, t: 0, duration: duration ?? Math.min(4.2, Math.max(1.3, 0.9 + path.span * 0.2)), yaw0: this.yaw, pitch0: this.pitch, w1, done };
+            this.flight = { from, path, t: 0, duration: duration ?? Math.min(4.2, Math.max(1.3, 0.9 + path.span * 0.2)), yaw0: this.yaw, pitch0: this.pitch, done };
         });
+    }
+
+    // stops a flight where it is
+    cancel() {
+        const f = this.flight;
+        if (!f) return;
+        this.flight = null;
+        this.heightGoal = this.height; this.yawGoal = this.yaw; this.pitchGoal = this.pitch;
+        f.done();
     }
 
     panAU() { return [this.pan.x / UNITS, -this.pan.z / UNITS, this.pan.y / UNITS]; }

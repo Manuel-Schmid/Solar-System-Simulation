@@ -85,9 +85,9 @@ export class StarView {
         this.born = null;
     }
 
-    update({ position, scale, camera, pixelSize }) {
-        const grow = this.born === null ? 1 : Math.min(1, (lights.uTime.value - this.born) / 1.6);
-        const r = this.radius = this.data.radius * KM * starScale(scale) * (1 - (1 - grow) ** 3);
+    update({ position, scale, grown = 1, camera, pixelSize }) {
+        const grow = this.born === null ? 1 : Math.min(1, 0.02 + Math.max(0, lights.uTime.value - this.born) / 1.6);
+        const r = this.radius = this.data.radius * KM * starScale(scale) * grown * (1 - (1 - grow) ** 3);
         this.group.position.copy(position);
         this.surface.scale.setScalar(Math.max(r, 1e-9));
         // far away the glow keeps a minimum size, like a star in a photo

@@ -1,11 +1,11 @@
 import { emit } from './events.js';
+import { readObject } from './store.js';
 
 // what you have scanned with the ship
 const KEY = 'solar-system-logbook';
-let log = {};
-try { log = JSON.parse(localStorage.getItem(KEY)) ?? {}; } catch { /* starts empty */ }
+let log = readObject(KEY);
 
-export const found = id => id in log;
+export const found = id => Object.hasOwn(log, id);
 export const count = ids => ids.filter(found).length;
 
 export function discover(id, name, fact) {

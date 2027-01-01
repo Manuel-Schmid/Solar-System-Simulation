@@ -2,7 +2,7 @@ import { BufferAttribute, BufferGeometry, Mesh, Quaternion, Vector3 } from 'thre
 import { origin } from '../render/space.js';
 import { lights } from '../render/lights.js';
 import { h, iconButton } from '../ui/dom.js';
-import { set, settings } from '../core/store.js';
+import { override } from '../core/store.js';
 import { emit } from '../core/events.js';
 import { DEG } from '../sim/constants.js';
 
@@ -42,9 +42,8 @@ export class Surface {
 
     enter() {
         const { app } = this, rig = app.rig;
-        this.savedStep = app.step; this.savedFov = app.engine.camera.fov;
         rig.enabled = false;
-        app.setStep(3);
+        this.returnTime = app.borrowTime(3);
         app.ui.root.append(this.el);
         this.title.textContent = this.gas ? `Above the clouds of ${this.target.name}` : `On ${this.target.name === 'Moon' ? 'the Moon' : this.target.name}`;
         this.fov = 62; this.index = -1;
@@ -58,8 +57,7 @@ export class Surface {
         this.view.stand(true);
         // globes that turned at a calm pace jump to where they really are
         app.stage.jumped();
-        this.saved = settings.orbits;
-        set('orbits', false);
+        this.returnSettings = override({ orbits: false });
         this.spot = new Vector3(0.8, 0.3, 0.5).normalize(); this.yaw = this.pitch = 0; this.eye = 0.01; this.wait = 2;
     }
 
@@ -100,6 +98,7 @@ export class Surface {
             }
             this.spot = best;
         }
+        this.spot.normalize();
         const lat = Math.asin(this.spot.y) / DEG, lon = Math.atan2(-this.spot.z, this.spot.x) / DEG;
         this.place.textContent = site ? site[0] : `${Math.abs(lat).toFixed(0)}° ${lat < 0 ? 'south' : 'north'}, ${Math.abs(lon).toFixed(0)}° ${lon < 0 ? 'west' : 'east'}`;
         this.build();
@@ -164,13 +163,13 @@ export class Surface {
         this.ground?.removeFromParent(); this.ground?.geometry.dispose();
         this.view.surface.visible = true;
         this.view.stand(false);
-        set('orbits', this.saved);
+        this.returnSettings();
         this.app.stage.sky.dim = 1;
         for (const x of this.app.stage.views.values()) if (x.glare) x.glare(1);
         const { app } = this;
         app.rig.enabled = true;
-        app.setStep(this.savedStep);
-        app.look(app.stage.target(this.target.id) ?? app.stage.target('sun'), { duration: 1.6 });
+        this.returnTime();
+        app.look(this.target, { duration: 1.6 });
     }
 
     // true if a mountain stands in front of something at this position in the scene
@@ -189,7 +188,7 @@ export class Surface {
         for (let i = 0; i < 3; i++) origin[i] = t.pos[i];
         if (this.wait && --this.wait === 0) this.move();
         // no stars while the air is bright
-        const air = t.data.atmosphere?.density ?? 0, high = this.sun().dot(this.spot), day = Math.min(1, Math.max(0, (high + 0.14) / 0.2));
+        const air = t.data.atmosphere?.density ?? 0, high = this.sun().dot(this.spot), day = lights.uStarCount.value ? Math.min(1, Math.max(0, (high + 0.14) / 0.2)) : 0;
         const u = this.view.uniforms, parent = this.app.stage.target(t.data.parent), color = t.data.atmosphere?.color;
         if (color) u.uSkyLight.value.set(...color).lerp(v.set(1, 1, 1), 0.35).multiplyScalar(0.42 * Math.min(1, air * 1.6) * day + 0.004);
         else {

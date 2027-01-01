@@ -54,7 +54,7 @@ export class Engine {
     get level() { return LEVELS[settings.quality] ?? { ratio: 2, samples: 4 }; }
 
     resize() {
-        const w = innerWidth, h = innerHeight;
+        const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight);
         this.pixelRatio = Math.min(devicePixelRatio, this.level.ratio) * (settings.quality === 'auto' ? this.auto : 1);
         this.renderer.setPixelRatio(this.pixelRatio);
         this.composer.setSize(w, h);

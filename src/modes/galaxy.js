@@ -96,7 +96,7 @@ void main() { vec4 mv = modelViewMatrix * vec4(position, 1.); gl_Position = proj
         const down = e => { el.setPointerCapture(e.pointerId); pointers.set(e.pointerId, [e.clientX, e.clientY]); pinch = 0; };
         const move = e => {
             const p = pointers.get(e.pointerId); if (!p) return;
-            if (pointers.size === 2) { const [a, b] = [...pointers.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) this.zoom(Math.log(pinch / d) * 2.4); pinch = d; }
+            if (pointers.size === 2) { const [a, b] = [...pointers.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch > 1 && d > 1) this.zoom(Math.log(pinch / d) * 2.4); pinch = d; }
             else { this.yaw -= (e.clientX - p[0]) * 0.005; this.pitch = Math.max(-1.5, Math.min(1.5, this.pitch + (e.clientY - p[1]) * 0.005)); }
             p[0] = e.clientX; p[1] = e.clientY;
         };
@@ -118,7 +118,7 @@ void main() { vec4 mv = modelViewMatrix * vec4(position, 1.); gl_Position = proj
         const { app } = this;
         app.engine.show(null);
         app.rig.enabled = true;
-        app.look(app.stage.target('sun') ?? app.selected, { distance: 900, pitch: 0.7, overview: true, duration: 1.8 });
+        app.look(app.stage.target('sun'), { distance: 900, pitch: 0.7, overview: true, duration: 1.8 });
         app.rig.height = Math.max(app.rig.height, 9000);
     }
 

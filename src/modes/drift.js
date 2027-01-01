@@ -1,4 +1,4 @@
-import { set, settings } from '../core/store.js';
+import { override, settings } from '../core/store.js';
 import { on } from '../core/events.js';
 
 const random = (a, b) => a + Math.random() * (b - a), pick = list => list[Math.floor(Math.random() * list.length)];
@@ -9,8 +9,9 @@ export class Drift {
     constructor(app) { this.app = app; }
 
     start() {
-        this.saved = { orbits: settings.orbits, labels: settings.labels, step: this.app.step, fov: this.app.rig.fov };
-        set('orbits', false); set('labels', false);
+        this.fov = this.app.rig.fov;
+        this.returnTime = this.app.borrowTime(3);
+        this.returnSettings = override({ orbits: false, labels: false });
         document.body.classList.add('drifting');
         const stop = () => this.app.stopTour(), t = performance.now();
         const wake = () => { if (performance.now() - t > 800) stop(); };
@@ -20,7 +21,7 @@ export class Drift {
     }
 
     next() {
-        const { app } = this, list = PLACES.filter(p => p !== this.last && app.stage.target(p)), id = pick(list), t = app.stage.target(id), r = t.radius();
+        const { app } = this, list = PLACES.filter(p => p !== this.last && app.stage.target(p)), id = pick(list), t = app.stage.target(id) ?? app.fallback(), r = t.radius();
         this.last = id;
         this.time = random(17, 26);
         app.setStep(t.kind === 'craft' ? 2 : pick([2, 3, 3, 4]));
@@ -36,8 +37,8 @@ export class Drift {
     stop() {
         this.off.forEach(f => f());
         document.body.classList.remove('drifting');
-        set('orbits', this.saved.orbits); set('labels', this.saved.labels);
-        this.app.rig.autoSpin = 0; this.app.rig.fov = this.saved.fov;
-        this.app.setStep(this.saved.step);
+        this.returnSettings();
+        this.app.rig.autoSpin = 0; this.app.rig.fov = this.fov;
+        this.returnTime();
     }
 }

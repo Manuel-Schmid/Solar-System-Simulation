@@ -66,8 +66,10 @@ export function elementsToState({ a, e, inc, node, argPeri, M }, mu) {
  */
 export function elementsAt(body, t, mu) {
     if (body.jpl) {
-        const T = t / 36525;
-        const [a, e, i, L, w, O] = body.jpl.map((v, k) => v + body.jplRates[k] * T);
+        // the slow changes of the orbits are only known for a few thousand years. beyond that they stop,
+        // otherwise Saturn would get a negative eccentricity one day. the planet itself keeps moving
+        const T = t / 36525, slow = Math.max(-50, Math.min(50, T));
+        const [a, e, i, L, w, O] = body.jpl.map((v, k) => v + body.jplRates[k] * (k === 3 ? T : slow));
         return { a, e, inc: i * DEG, node: O * DEG, argPeri: (w - O) * DEG, M: wrap((L - w) * DEG) };
     }
     const o = body.orbit;
