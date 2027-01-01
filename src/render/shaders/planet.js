@@ -98,8 +98,10 @@ void main() {
         vec3 q = normalize(vLocal) * 2600.; float far = clamp(1. - length(cameraPosition - vPosW) * uGround, 0., 1.);
         float a = fbm3(q) * 1.1, b = noise3(q * 7.) * .6 + noise3(q * 15.) * .4, s = smoothstep(.62, .7, noise3(q * 3.1)) * smoothstep(.45, .6, noise3(q * .7));
         albedo *= .62 + a * .5 + (b - .45) * .55 * far; albedo = mix(albedo, albedo * .55 + .03, s * far * .7);
+        if (far > .02) {
         float e = .22; vec3 d = vec3(grit(q * 4. + vec3(e, 0., 0.)), grit(q * 4. + vec3(0., e, 0.)), grit(q * 4. + vec3(0., 0., e))) - grit(q * 4.);
-        bumped = normalize(bumped - (d - N * dot(d, N)) * 2.6 * far * mix(.35, 1., land));
+            bumped = normalize(bumped - (d - N * dot(d, N)) * 2.6 * far * mix(.35, 1., land));
+        }
     }
 
     vec3 cloudLit = vec3(0.); float cloud = 0.;
@@ -147,10 +149,12 @@ void main() {
     #endif
     #if defined(USE_CLOUDS) || defined(USE_BANDS)
     // thunderstorms on the night side
-    {
-        vec3 q = normalize(vLocal) * 15., cell = floor(q); float beat = floor(uTime * 7.), storm = step(.93, hash31(cell + 3.));
-        float flash = storm * step(.95, hash31(cell + mod(beat, 311.) * 1.7)), d = length(fract(q) - .5 + (vec3(noise3(q * 5.), noise3(q * 5. + 9.), noise3(q * 5. + 21.)) - .5) * .7);
-        glow += vec3(.62, .74, 1.) * flash * exp(-d * d * 11.) * smoothstep(.2, .8, fbm3(q * 8.)) * (1. - day) * (uGround > 0. ? 0. : .5);
+    if (uGround <= 0. && day < 1.) {
+        vec3 q = normalize(vLocal) * 15., cell = floor(q); float beat = floor(uTime * 7.);
+        if (hash31(cell + 3.) > .93 && hash31(cell + mod(beat, 311.) * 1.7) > .95) {
+            float d = length(fract(q) - .5 + (vec3(noise3(q * 5.), noise3(q * 5. + 9.), noise3(q * 5. + 21.)) - .5) * .7);
+            glow += vec3(.62, .74, 1.) * exp(-d * d * 11.) * smoothstep(.2, .8, fbm3(q * 8.)) * (1. - day) * .5;
+        }
     }
     #endif
     // craters of fresh impacts: a melted sea that cools down and leaves a dark scar

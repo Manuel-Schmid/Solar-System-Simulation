@@ -53,6 +53,7 @@ void main() {
     #include <logdepthbuf_fragment>
     vec2 r = vec2(cos(vA), sin(vA));
     float rays = noise3(vec3(r * 75., uTime * .35 + vLayer)) * .6 + noise3(vec3(r * 190., uTime * .7 + vLayer)) * .4;
+    rays *= .55 + .9 * noise3(vec3(r * 620., uTime * .9 + vLayer)) * (.6 + .8 * noise3(vec3(r * 1700., uTime * 1.3)));
     float patches = smoothstep(.34, .68, fbm3(vec3(r * 2.6, uTime * .045 + vLayer * 3.)));
     float shape = smoothstep(0., .07, vY) * pow(max(1. - vY, 0.), 1.7);
     vec3 c = mix(uLow, uHigh, smoothstep(.12, .85, vY));
@@ -63,5 +64,8 @@ void main() {
         this.renderOrder = 5;
     }
 
-    update(surface, center) { this.quaternion.copy(surface.quaternion); this.scale.copy(surface.scale); this.material.uniforms.uCenter.value.copy(center); }
+    update(surface, center, standing) {
+        this.base ??= this.material.uniforms.uPower.value;
+        this.material.uniforms.uPower.value = this.base * (standing ? 1.7 : 1.25);
+        this.quaternion.copy(surface.quaternion); this.scale.copy(surface.scale); this.material.uniforms.uCenter.value.copy(center); }
 }

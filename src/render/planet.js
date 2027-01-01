@@ -163,7 +163,7 @@ export class PlanetView {
         }
 
         for (let i = 0; i < 4; i++) this.uniforms.uImpactAge.value[i] += dtReal;
-        if (this.aurora) { this.aurora.visible = pixels > 12; this.aurora.update(this.surface, position); }
+        if (this.aurora) { this.aurora.visible = pixels > 12; this.aurora.update(this.surface, position, this.standing); }
         if (this.debris) { this.debris.visible = pixels > 1; this.debris.update(dtReal, r, { pixelRatio: pixelRatio ?? 1, height: height ?? 800 }); }
         if (this.air) {
             this.air.visible = pixels > 2;
@@ -200,6 +200,12 @@ export class PlanetView {
         }
     }
 
+    makeCeiling() {
+        const c = new Mesh(SPHERES[1], new ShaderMaterial({ vertexShader: planetVertex, fragmentShader: cloudFragment, uniforms: this.uniforms, transparent: true, depthWrite: false, side: DoubleSide }));
+        c.renderOrder = 4;
+        return c;
+    }
+
     // switches between the view from space and the view from the ground
     stand(on) {
         this.standing = on;
@@ -209,8 +215,7 @@ export class PlanetView {
         if (cover) planetTexture(on ? map : cover).then(t => { if (this.standing === on) this.uniforms.uMap.value = t; }).catch(() => {});
         if (!on) { this.uniforms.uGround.value = 0; this.ceiling?.removeFromParent(); this.ceiling?.material.dispose(); this.ceiling = null; return; }
         if (!this.uniforms.uClouds) return;
-        this.ceiling = new Mesh(SPHERES[1], new ShaderMaterial({ vertexShader: planetVertex, fragmentShader: cloudFragment, uniforms: this.uniforms, transparent: true, depthWrite: false, side: DoubleSide }));
-        this.ceiling.renderOrder = 4;
+        this.ceiling = this.makeCeiling();
         this.group.add(this.ceiling);
     }
 

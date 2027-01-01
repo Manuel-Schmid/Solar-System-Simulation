@@ -10,7 +10,8 @@ Everything is where it really is: the simulation starts with the positions of to
 |---|---|
 | ![Spaceship at Earth](docs/ship.jpg) | ![The Sun as a black hole](docs/blackhole.jpg) |
 | ![Jupiter seen from Io](docs/io.jpg) | ![Size comparison](docs/sizes.jpg) |
-| ![Overview](docs/overview.jpg) | |
+| ![Under the northern lights](docs/aurora.jpg) | ![The Milky Way](docs/galaxy.jpg) |
+| ![Hyperspace jump](docs/jump.jpg) | ![Overview](docs/overview.jpg) |
 
 ## Run it
 
@@ -25,10 +26,11 @@ npm run dev
 
 - **Look around**: Sun, 8 planets, 5 dwarf planets, 21 moons, 4 comets, asteroid belts, ISS, Hubble, James Webb and the Voyager probes
 - **Travel in time**: pick any date, run forwards or backwards, from real time to 4 years per second. Real eclipses throw their shadow on the right day
-- **Land** on planets and moons: watch the sunrise on Mars or Jupiter above the mountains of Io
+- **Land** on planets and moons: watch the sunrise on Mars, Jupiter above the mountains of Io, or stand under the northern lights at night
+- **Zoom out** past the edge, to the nearest stars and on until you see the whole Milky Way
 - **Explore**: guided tours and moments like the Moon landing, Halley's visits or the great conjunction, a flash of light that crosses the system at its real speed, cuts through the inside of planets, and a mode to just sit back and drift
 - **Sandbox**: change mass and speed, make stars and black holes, throw in new planets, or try one of ten "What if" experiments
-- **Spaceship**: fly yourself or by autopilot, scan worlds for your logbook, shoot asteroids, race through gates around Saturn, or switch on real physics and try to reach an orbit
+- **Spaceship**: fly yourself, by autopilot or with a hyperspace jump, scan worlds for your logbook, shoot asteroids, race through gates around Saturn, or switch on real physics and try to reach an orbit
 - **Compare sizes**, take **photos**, show the **gravity grid**, **Lagrange points**, **constellations** and **forces**
 - There is a secret key
 
@@ -48,7 +50,7 @@ npm run dev
 | `/` `H` `?` | search, hide the interface, help |
 | `Enter` | get into the ship, or out of it |
 
-In the ship: mouse steers, `W` `S` thrust, `A` `D` roll, `Shift` boost, `Space` brake, `Tab` next target, `R` autopilot, `F` scan, click or `Ctrl` fire, `B` cockpit, `G` real physics.
+In the ship: mouse steers, `W` `S` thrust, `A` `D` roll, `Shift` boost, `Space` brake, `Tab` next target, `R` autopilot, `J` jump, `F` scan, click or `Ctrl` fire, `B` cockpit, `G` real physics.
 
 `/realistic` shows everything at its true size, `/cinematic` hides all lines.
 

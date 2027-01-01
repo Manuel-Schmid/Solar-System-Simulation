@@ -33,7 +33,7 @@ export class Surface {
         this.view = app.stage.views.get(target.id);
         this.gas = GAS.includes(target.id) || target.data.banded;
         this.title = h('strong'); this.place = h('span');
-        this.el = h('div.standing', {}, h('div', {}, this.title, this.place), h('button.pill', { type: 'button', onclick: () => this.move() }, 'Another place'), iconButton('close', 'Take off (Esc)', () => app.leaveMode()));
+        this.el = h('div.standing', {}, h('div', {}, this.title, this.place), h('button.pill', { type: 'button', onclick: () => this.move() }, 'Another place'), this.nightButton = h('button.pill', { type: 'button', onclick: () => { this.night = !this.night; this.nightButton.textContent = this.night ? 'Day' : 'Night'; this.index = -1; this.move(); } }, 'Night'), iconButton('close', 'Take off (Esc)', () => app.leaveMode()));
     }
 
     static possible(target) { return target && ['planet', 'dwarf', 'moon'].includes(target.type) && !target.data.stretch; }
@@ -73,8 +73,18 @@ export class Surface {
         const sun = this.sun(), sites = SITES[this.target.id], parent = this.app.stage.target(this.target.data.parent);
         this.index++;
         let site;
-        if (sites) {
-            const bright = sites.map(s => [...s, this.local(s[1], s[2]).dot(sun)]).filter(s => s[3] > 0.06).sort((a, b) => Math.abs(a[3] - 0.3) - Math.abs(b[3] - 0.3));
+        this.polar = !!this.night && !!this.view.aurora && !this.gas && this.index % 3 < 2;
+        if (this.polar) {
+            // the ring of auroras lies around the magnetic pole. stand just outside of it, where it is darkest
+            const { latitude = 67, tilt = 10 } = this.view.data.aurora, ring = (90 - latitude + 3.4) * DEG, side = this.index % 2 ? -1 : 1;
+            const pole = this.pole = new Vector3(-Math.sin(tilt * DEG), Math.cos(tilt * DEG), 0).multiplyScalar(side), a = new Vector3(1, 0, 0).cross(pole).normalize(), b = new Vector3().crossVectors(pole, a);
+            let dark = Infinity;
+            for (let i = 0; i < 120; i++) { const w_ = i / 120 * Math.PI * 2, p = pole.clone().multiplyScalar(Math.cos(ring)).addScaledVector(a, Math.sin(ring) * Math.cos(w_)).addScaledVector(b, Math.sin(ring) * Math.sin(w_)), l = p.dot(sun); if (l < dark) { dark = l; this.spot = p; } }
+            site = [side > 0 ? 'Under the northern lights' : 'Under the southern lights'];
+        } else if (sites) {
+            const all = sites.map(s => [...s, this.local(s[1], s[2]).dot(sun)]), polar = s => this.view.aurora ? -Math.abs(Math.abs(s[1]) - 64) : 0;
+            // at night the far north comes first, that is where the auroras are
+            const bright = this.night ? all.filter(s => s[3] < -0.1).sort((a, b) => polar(b) - polar(a)) : all.filter(s => s[3] > 0.06).sort((a, b) => Math.abs(a[3] - 0.3) - Math.abs(b[3] - 0.3));
             const list = bright.length ? bright : sites;
             site = list[this.index % list.length];
             this.spot = this.local(site[1], site[2]);
@@ -85,7 +95,7 @@ export class Surface {
                 const p = new Vector3().randomDirection();
                 if (Math.abs(p.y) > 0.75) continue;
                 const light = p.dot(sun), up = parent ? p.x : 0.3; // +x looks at the planet
-                const s = -Math.abs(light - 0.22) * 2 - (parent ? Math.abs(up - 0.38) * 2.5 : 0) + Math.random() * 0.15;
+                const s = -Math.abs(light - (this.night ? -0.3 : 0.22)) * 2 - (parent ? Math.abs(up - 0.38) * 2.5 : 0) + Math.random() * 0.15;
                 if (s > score) { score = s; best = p; }
             }
             this.spot = best;
@@ -99,6 +109,8 @@ export class Surface {
         // a planet high above does not fit into one picture with the ground, so look at the landscape first
         const high = Math.asin(goal.dot(this.spot));
         this.pitch = parent ? (high > 0.95 ? 0.3 : Math.max(0.1, high * 0.7)) : 0.13;
+        if (this.polar) { this.yaw = Math.atan2(this.pole.dot(f.east), this.pole.dot(f.north)); this.pitch = 0.42; }
+        if (this.view.ceiling) this.view.ceiling.visible = !this.polar;
         emit('sound', 'fly');
     }
 
@@ -143,12 +155,14 @@ export class Surface {
         this.ground = new Mesh(g, this.view.material);
         this.ground.frustumCulled = false;
         this.view.group.add(this.ground);
+        this.view.surface.visible = false; // the landscape reaches beyond the horizon, nobody sees the globe below
     }
 
     leave() {
         this.off();
         this.el.remove();
         this.ground?.removeFromParent(); this.ground?.geometry.dispose();
+        this.view.surface.visible = true;
         this.view.stand(false);
         set('orbits', this.saved);
         this.app.stage.sky.dim = 1;
@@ -183,7 +197,8 @@ export class Surface {
             const lit = parent ? (1 - v.copy(parent.scene).sub(t.scene).normalize().dot(w.copy(parent.sunDirection()))) / 2 : 0, seen = parent ? Math.max(0, this.spot.x + 0.1) : 0;
             u.uSkyLight.value.setScalar(0.012 + 0.3 * lit * seen);
         }
-        u.uHaze.value = Math.min(0.85, air);
+        if (this.polar) u.uSkyLight.value.add(v.set(0.03, 0.13, 0.07).multiplyScalar((1 - day) * (0.8 + 0.2 * Math.sin(performance.now() * 0.0007))));
+        u.uHaze.value = this.polar ? 0.25 : Math.min(0.85, air);
         this.app.stage.sky.dim = Math.max(0.0, 1 - Math.min(1, air * 3.2) * day) * (air > 1.05 ? 0 : 1);
         for (const x of this.app.stage.views.values()) if (x.glare) x.glare(air ? 4 : 2);
         const r = t.radius(), { up, east, north } = this.axes(), c = Math.cos(this.pitch);
