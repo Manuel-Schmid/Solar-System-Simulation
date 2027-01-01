@@ -3,7 +3,6 @@ import '@fontsource/barlow/latin-500.css';
 import '@fontsource/barlow/latin-600.css';
 import '@fontsource/barlow-condensed/latin-500.css';
 import '@fontsource/barlow-condensed/latin-600.css';
-import './styles/main.css';
 import { App } from './app.js';
 import { initSound } from './core/sound.js';
 import { progress } from './render/textures.js';
