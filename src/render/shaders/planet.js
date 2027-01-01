@@ -94,7 +94,7 @@ void main() {
     }
 
     // standing on it: sand, stones and cracks down to the size of a step
-    if (uGround > 0.) {
+    if (uGround > 0. && uRelief > 0.) {
         vec3 q = normalize(vLocal) * 2600.; float far = clamp(1. - length(cameraPosition - vPosW) * uGround, 0., 1.);
         float a = fbm3(q) * 1.1, b = noise3(q * 7.) * .6 + noise3(q * 15.) * .4, s = smoothstep(.62, .7, noise3(q * 3.1)) * smoothstep(.45, .6, noise3(q * .7));
         albedo *= .62 + a * .5 + (b - .45) * .55 * far; albedo = mix(albedo, albedo * .55 + .03, s * far * .7);

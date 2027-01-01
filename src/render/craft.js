@@ -1,9 +1,9 @@
 import { Color, DirectionalLight, Group, HemisphereLight, Vector3 } from 'three';
-import { AU_KM, DEG, TAU } from '../sim/constants.js';
+import { DEG, TAU } from '../sim/constants.js';
 import { lights, nearestStarDirection } from './lights.js';
 import { OrbitLine } from './orbit.js';
 import { loadModel } from './models.js';
-import { dirToScene, KM, moonDistance, toScene, UNITS } from './space.js';
+import { dirToScene, KM, moonDistance, UNITS } from './space.js';
 import { CalmAngle } from './calm.js';
 import { settings } from '../core/store.js';
 

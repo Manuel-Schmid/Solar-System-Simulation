@@ -366,6 +366,14 @@ export class App {
         const target = shared?.id && this.stage.target(shared.id);
         if (target) this.look(target, { distance: shared.distance, yaw: shared.yaw, pitch: shared.pitch });
         else this.look(this.stage.target('sun'), { ...OVERVIEW, overview: true, duration: settings.reducedMotion ? 0.1 : 3.4 });
+        this.greet();
+    }
+
+    // three short hints on the very first visit
+    greet() {
+        try { if (localStorage.getItem('solar-system-seen')) return; localStorage.setItem('solar-system-seen', '1'); } catch { return; }
+        const coarse = matchMedia('(pointer: coarse)').matches;
+        ['These are the real positions of today', coarse ? 'Drag to look around, pinch to zoom' : 'Drag to look around, scroll to zoom', 'Pick a planet to fly there'].forEach((text, i) => setTimeout(() => { if (!this.mode && !this.tour) emit('toast', text); }, 3600 + i * 3400));
     }
 
     run() {

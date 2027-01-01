@@ -97,7 +97,7 @@ export class Panel {
     refresh() {
         const t = this.target, c = this.cells;
         if (!t || !c || this.el.hidden || !this.el.isConnected) return;
-        const { system, stage } = this.app, b = t.body, put = (k, v) => { if (c[k] && c[k].textContent !== v) c[k].textContent = v; };
+        const { system } = this.app, b = t.body, put = (k, v) => { if (c[k] && c[k].textContent !== v) c[k].textContent = v; };
         const gap = (a, p) => Math.hypot(...a.map((x, i) => x - p[i])) * AU_KM, sun = system.get('sun') ?? system.massive[0], earth = system.get('earth');
         if (t.kind === 'moon') {
             const o = t.orbit, r = t.data.a * (1 - o.e * Math.cos(o.anomaly));

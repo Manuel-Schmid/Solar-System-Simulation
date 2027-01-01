@@ -1,4 +1,4 @@
-import { AdditiveBlending, BufferAttribute, BufferGeometry, Line, LineBasicMaterial, Vector3 } from 'three';
+import { AdditiveBlending, BufferAttribute, BufferGeometry, Line, LineBasicMaterial } from 'three';
 import { GM_SUN, SUN_MASS } from '../sim/constants.js';
 import { toScene, UNITS } from '../render/space.js';
 import { emit } from '../core/events.js';

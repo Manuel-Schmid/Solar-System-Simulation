@@ -12,7 +12,7 @@ export const lights = {
     uTime: { value: 0 }, // real seconds, for things that move on their own
 };
 
-export const casterUniform = () => ({ value: Array.from({ length: MAX_CASTERS }, () => new Vector4()) });
+export const casterUniform = () => ({ value: Array.from({ length: MAX_CASTERS }, () => new Vector4(0, 0, 0, 0)) }); // radius 0 = unused
 
 // colour of a glowing body by temperature (Tanner Helland's fit), linear rgb
 export function blackbody(kelvin, out = new Color()) {

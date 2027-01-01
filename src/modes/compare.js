@@ -109,7 +109,6 @@ export class Compare {
         this.turn = (this.turn ?? 0) + dt;
         for (const i of this.items) {
             p.set(i.x - this.cx, i.r - ground, -i.r * 0.5 + ground * 0.5);
-            i.view.calm && (i.view.data.spin ??= [0, 100]);
             i.view.update({ position: p, scale: 1, t: this.turn * 20 / (i.data.spin?.[1] || 100), dtReal: dt, camera: cam, pixelSize: p.distanceTo(cam.position) * angle });
             // its glow would drown all the small ones
             if (i.view.corona) i.view.corona.visible = i === item;

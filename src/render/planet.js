@@ -51,6 +51,7 @@ export class PlanetView {
             uMap: { value: blank(data.color ?? '#888') }, uTint: { value: new Color(1, 1, 1) },
             uRelief: { value: data.relief ?? 0 }, uMapTexel: { value: 1 / 2048 }, uNear: { value: 0 }, uGround: { value: 0 }, uSkyLight: { value: new Vector3() }, uHaze: { value: 0 },
         };
+        if (data.tint) uniforms.uTint.value.set(data.tint);
         if (!data.map) uniforms.uTint.value.set(data.color ?? '#999');
         const load = (key, name, options) => name && planetTexture(name, options).then(t => { uniforms[key].value = t; }).catch(() => {});
         load('uMap', data.cover ?? data.map);
@@ -195,6 +196,10 @@ export class PlanetView {
     // switches between the view from space and the view from the ground
     stand(on) {
         this.standing = on;
+        const { relief = 0, banded, cover, map } = this.data;
+        this.uniforms.uRelief.value = on && !banded ? Math.max(0.5, relief) : relief;
+        // below the clouds of Venus lies another map
+        if (cover) planetTexture(on ? map : cover).then(t => { if (this.standing === on) this.uniforms.uMap.value = t; }).catch(() => {});
         if (!on) { this.uniforms.uGround.value = 0; this.ceiling?.removeFromParent(); this.ceiling?.material.dispose(); this.ceiling = null; return; }
         if (!this.uniforms.uClouds) return;
         this.ceiling = new Mesh(SPHERES[1], new ShaderMaterial({ vertexShader: planetVertex, fragmentShader: cloudFragment, uniforms: this.uniforms, transparent: true, depthWrite: false, side: DoubleSide }));

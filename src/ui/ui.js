@@ -35,7 +35,7 @@ export class UI {
             tool('view', 'eye', 'View settings', () => this.toggleDrawer('view')),
             tool('help', 'help', 'Help (?)', () => this.toggleDrawer('help')));
         this.drawer = h('aside.drawer', { hidden: true });
-        root.append(this.labelLayer, this.panel.el, this.rail, this.drawer, this.dock.el, this.search.el, this.toasts);
+        root.append(this.labelLayer, this.scrim = h('div.scrim'), this.panel.el, this.rail, this.drawer, this.dock.el, this.search.el, this.toasts);
 
         on('toast', text => this.toast(text));
         this.points = new Lagrange(this.labelLayer);
