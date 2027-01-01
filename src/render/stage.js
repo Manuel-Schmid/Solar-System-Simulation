@@ -244,7 +244,8 @@ export class Stage {
                     view.faceTowards(A.copy(parent.scene).sub(x.scene).normalize());
                     if (x.pixels > 1) view.setCasters([this.views.get(parent.id), ...family.get(parent.id).filter(m => m !== x).sort((a, b) => a.scene.distanceTo(x.scene) - b.scene.distanceTo(x.scene)).map(m => this.views.get(m.id))].filter(c => c?.radius && c.group).map(c => ({ position: c.group.position, radius: c.radius })).slice(0, MAX_CASTERS));
                 } else if (x.pixels > 1 && family.has(x.id)) view.setCasters(family.get(x.id).map(m => ({ position: m.scene, radius: m.radius() })));
-                view.setDetail(settings.quality !== 'low' && focus === x && x.pixels > 130);
+                // uploading a 8k map takes a moment, so it waits until the camera has arrived
+                if (!this.flying || focus !== x) view.setDetail(settings.quality !== 'low' && focus === x && x.pixels > 130);
             } else view.setDetail(false);
 
             const line = this.orbits.get(x.id);

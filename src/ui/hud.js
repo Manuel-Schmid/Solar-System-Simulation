@@ -62,8 +62,8 @@ export class Hud {
         const ahead = v.z < 0;
         v.applyMatrix4(engine.camera.projectionMatrix);
         let x = v.x * (ahead ? 1 : -1), y = v.y * (ahead ? 1 : -1);
-        const off = !ahead || Math.abs(x) > 0.93 || Math.abs(y) > 0.86;
-        if (off) { const k = Math.max(Math.abs(x) / 0.93, Math.abs(y) / 0.86) || 1; x /= k; y /= k; this.marker.style.setProperty('--turn', `${Math.atan2(x, y)}rad`); }
+        const wide = 1 - Math.min(0.4, 130 / engine.width), off = !ahead || Math.abs(x) > wide || Math.abs(y) > 0.86;
+        if (off) { const k = Math.max(Math.abs(x) / wide, Math.abs(y) / 0.86) || 1; x /= k; y /= k; this.marker.style.setProperty('--turn', `${Math.atan2(x, y)}rad`); }
         this.marker.classList.toggle('off', off);
         this.marker.style.transform = `translate(${((x + 1) / 2 * engine.width).toFixed(1)}px, ${((1 - y) / 2 * engine.height).toFixed(1)}px)`;
         this.marker.style.setProperty('--c', g.color);

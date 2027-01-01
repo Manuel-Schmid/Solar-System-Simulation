@@ -42,6 +42,15 @@ export class Engine {
         this.pass.mainCamera = camera ?? this.camera;
     }
 
+    // builds all shaders while the loading screen is up, otherwise the first look at every planet would stutter
+    async warmUp() {
+        const { renderer } = this, old = renderer.getRenderTarget();
+        renderer.setRenderTarget(this.composer.inputBuffer); // shaders depend on where they draw to
+        const done = renderer.compileAsync(this.scene, this.camera);
+        renderer.setRenderTarget(old);
+        await done;
+    }
+
     get level() { return LEVELS[settings.quality] ?? { ratio: 2, samples: 4 }; }
 
     resize() {

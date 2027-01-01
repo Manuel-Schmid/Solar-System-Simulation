@@ -360,7 +360,7 @@ export class App {
         emit('time');
         this.run();
         // the picture appears once the first maps are there, or after a few seconds on a slow line
-        await Promise.race([this.stage.ready(), new Promise(r => setTimeout(r, 6000))]);
+        await Promise.race([Promise.all([this.stage.ready(), this.engine.warmUp().catch(() => {})]), new Promise(r => setTimeout(r, 6000))]);
         document.body.classList.add('ready');
         if (this.touched) return; // somebody was faster than the intro
         const target = shared?.id && this.stage.target(shared.id);
@@ -392,6 +392,7 @@ export class App {
         this.stage.locate(this.system.t, dt, dtReal);
         this.rig.nearest = this.stage.nearest;
         if (mode) mode.frame(dtReal, dt); else this.rig.update(dtReal);
+        this.stage.flying = !!this.rig.flight;
         this.stage.update(this.system.t, dt, dtReal, this.engine.camera, mode?.target ?? this.selected);
         mode?.afterUpdate?.(dtReal, dt);
         this.tour?.frame(dtReal);

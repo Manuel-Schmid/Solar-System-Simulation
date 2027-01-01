@@ -9,6 +9,7 @@ Everything is where it really is: the simulation starts with the positions of to
 | | |
 |---|---|
 | ![Spaceship at Earth](docs/ship.jpg) | ![The Sun as a black hole](docs/blackhole.jpg) |
+| ![Jupiter seen from Io](docs/io.jpg) | ![Planets side by side](docs/sizes.jpg) |
 | ![Overview](docs/overview.jpg) | ![Size comparison](docs/sizes.jpg) |
 
 ## Run it

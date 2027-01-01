@@ -118,3 +118,4 @@ input[type=range]::-moz-range-thumb { width: 15px; height: 15px; border: 0; bord
 .scrim { position: absolute; inset: 0; pointer-events: none !important; background: linear-gradient(90deg, rgb(3 5 9 / .72), rgb(3 5 9 / .45) 260px, transparent 480px), linear-gradient(0deg, rgb(3 5 9 / .5), transparent 190px); } body:is([data-mode=photo], [data-mode=sizes], [data-mode=ship], [data-mode=surface]) .scrim, .panel[hidden] ~ .scrim, .scrim:has(+ .panel[hidden]) { display: none; }
 .stop { color: #b4bdcb; }
 @media (max-width: 760px) { .scrim { background: linear-gradient(180deg, rgb(3 5 9 / .7), transparent 46vh), linear-gradient(0deg, rgb(3 5 9 / .5), transparent 190px); } }
+@media (max-width: 760px) { .clock { display: none; } .toasts { top: auto; bottom: 190px; width: calc(100vw - 40px); } .standing { flex-wrap: wrap; max-width: calc(100vw - 90px); } .standing strong { font-size: 28px; } .standing > div { flex-basis: 100%; } }
