@@ -1,18 +1,23 @@
 {
-  "name": "Solar-System-Simulation",
-  "version": "1.0.0",
-  "description": "",
+  "name": "solar-system-simulation",
+  "version": "2.0.0",
+  "description": "Interactive solar system: real dates, real gravity, a spaceship and a sandbox",
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "git lfs pull && vite build",
-    "preview": "vite preview"
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "vitest run"
   },
   "private": true,
   "dependencies": {
-    "three": "^0.169.0"
+    "@fontsource/barlow": "^6.0.3",
+    "@fontsource/barlow-condensed": "^6.0.3",
+    "postprocessing": "^6.39.7",
+    "three": "^0.188.0"
   },
   "devDependencies": {
-    "vite": "^5.4.10"
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
   }
 }
