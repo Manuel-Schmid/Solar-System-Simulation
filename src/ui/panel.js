@@ -69,7 +69,7 @@ export class Panel {
         const t = this.target, id = t.kind === 'moon' ? t.data.parent : t.id;
         const list = [...this.app.stage.targets.values()].filter(x => x.data.parent === id || (id === 'earth' && x.kind === 'craft'));
         const parent = t.kind === 'moon' ? this.app.stage.target(id) : null;
-        this.moons.replaceChildren(...[parent, ...list].filter(x => x && x !== t).map(x => h('button.chip', { type: 'button', style: { '--c': x.color }, onclick: () => this.app.select(x.id) }, x.name)));
+        this.moons.replaceChildren(...[parent, ...list].filter(x => x && x !== t && (x.visible || !x.data.born)).map(x => h('button.chip', { type: 'button', style: { '--c': x.color }, onclick: () => this.app.select(x.id) }, x.name)));
         this.moons.hidden = !this.moons.children.length;
     }
 

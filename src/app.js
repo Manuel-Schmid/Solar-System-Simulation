@@ -9,7 +9,7 @@ import { dateToDays, formatDate } from './sim/time.js';
 import { SUN_MASS } from './sim/constants.js';
 import { CATALOGUE } from './data/bodies.js';
 import { DEFAULT_STEP, nextStep, rateOf } from './core/rates.js';
-import { emit } from './core/events.js';
+import { emit, on } from './core/events.js';
 import { settings } from './core/store.js';
 import { Placer } from './modes/placer.js';
 import { Compare } from './modes/compare.js';
@@ -54,6 +54,11 @@ export class App {
         this.placer = new Placer(this);
         this.pulse = new LightPulse(this);
         this.ui = new UI(this, overlay);
+        on('born', ({ moon, parent }) => {
+            emit('bodies');
+            emit('toast', `${parent.name} has a new moon`);
+            if (moon.pixels > 2) emit('sound', 'ignite');
+        });
         listen(this);
     }
 
@@ -262,7 +267,8 @@ export class App {
     collided({ winner, loser, pos, energy }) {
         const r = (loser.radius + winner.radius * 0.2) * KM * this.stage.scale;
         this.stage.effects.explode({ pos, follow: winner, size: Math.max(r * 5, 0.3), color: loser.data.color });
-        this.stage.views.get(winner.id)?.hit?.(dirToScene(pos.map((x, i) => x - winner.pos[i])), loser.radius / winner.radius * 1.5);
+        winner.struck = { name: loser.name, radius: loser.radius };
+        this.stage.views.get(winner.id)?.hit?.(dirToScene(pos.map((x, i) => x - winner.pos[i])), loser.radius / winner.radius * 1.5, winner.struck);
         this.stage.sync();
         if (this.stage.target(this.selected?.id) !== this.selected) {
             if (this.selected.id === loser.id || this.selected.data.parent === loser.id) this.selected = this.stage.target(winner.id) ?? this.selected;

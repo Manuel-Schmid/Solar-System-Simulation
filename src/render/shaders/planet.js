@@ -22,6 +22,9 @@ ${NOISE}
 #ifdef USE_NORMAL
 uniform sampler2D uNormalMap;
 #endif
+#ifdef USE_HEAT
+uniform float uHeat;
+#endif
 #ifdef USE_NIGHT
 uniform sampler2D uNight;
 #endif
@@ -166,6 +169,16 @@ void main() {
         color *= 1. - .82 * max(pool, cracks * .8);
         glow += mix(vec3(.55, .02, .0), vec3(1.25, .36, .04), smoothstep(.25, .8, fbm3(q * 20. + uTime * .05) * (.5 + heat * .7))) * (pool * .95 + cracks * 1.1) * heat + vec3(1., .6, .3) * wave * 1.6;
     }
+    #ifdef USE_HEAT
+    // a young moon: an ocean of magma, then plates of dark crust with glowing cracks between them
+    if (uHeat > .004) {
+        vec3 q = normalize(vLocal); float n = fbm3(q * 4. + uTime * .012), open = smoothstep(1.02 - uHeat * .8, 1.2 - uHeat * .8, n * 1.15);
+        float seam = max(1. - abs(fbm3(q * 7. + 5.) * 2.3 - 1.), 0.); seam *= seam; seam *= seam; seam *= seam;
+        float hot = max(open, seam * smoothstep(0., .25, uHeat));
+        color *= 1. - .75 * smoothstep(0., .5, uHeat);
+        glow += mix(vec3(.5, .03, .0), vec3(1.5, .5, .07), smoothstep(.2, .7, fbm3(q * 11. - uTime * .02) * (.55 + uHeat * .6))) * hot * smoothstep(0., .3, uHeat) + vec3(.09, .008, .0) * uHeat;
+    }
+    #endif
     color = color * uTint + (albedo * uTint + cloud * .5) * uAmbient + glow;
     if (uGround > 0.) {
         color += albedo * uTint * uSkyLight * (.6 + .4 * dot(bumped, normalize(vPosW - (vPosW - N)))); // light from the sky or the planet above

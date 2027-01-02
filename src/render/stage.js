@@ -7,6 +7,7 @@ import { raDecToEcliptic } from '../sim/orientation.js';
 import { dateToDays } from '../sim/time.js';
 import { settings } from '../core/store.js';
 import { emit } from '../core/events.js';
+import { BORN, CLUMPS_AT, growth, merged, newMoon, orbitBorn } from '../sim/birth.js';
 import { PlanetView } from './planet.js';
 import { StarView } from './star.js';
 import { CometView } from './comet.js';
@@ -55,6 +56,7 @@ class Target {
         const s = this.stage.scale;
         if (this.size) return this.size;
         const r = (this.body?.radius ?? this.data.radius) * KM * (this.type === 'star' || this.type === 'blackhole' ? starScale(s) : s);
+        if (this.data.born) return r * growth(this.data.born.age);
         return this.type === 'comet' ? Math.max(r, 3 * KM * s) : r;
     }
     // how far the camera turns away from the lit side when it arrives
@@ -113,10 +115,10 @@ export class Stage {
             const old = this.targets.get(body.id);
             if (!old || old.data !== body.data) this.addTarget(new Target(this, body.data, 'body'));
             if (body.type === 'star' || body.type === 'blackhole') continue;
-            for (const m of MOONS) {
+            for (const m of [...MOONS, ...(body.moons ?? [])]) {
                 if (m.parent !== body.id) continue;
                 alive.add(m.id);
-                if (!this.targets.has(m.id)) this.addTarget(new Target(this, m, 'moon'));
+                if (this.targets.get(m.id)?.data !== m) this.addTarget(new Target(this, m, 'moon')).visible = !(m.born?.age < BORN);
             }
         }
         const earth = this.system.get('earth');
@@ -148,6 +150,7 @@ export class Stage {
     // orbit of a moon around its planet in AU, distances already adjusted to the scale
     moonOrbit(target, t, dt, dtReal) {
         const d = target.data, parent = this.targets.get(d.parent), view = this.views.get(d.parent);
+        if (d.born) return this.bornOrbit(target, parent, dt, dtReal);
         let calm = this.calm.get(d.id);
         if (!calm) this.calm.set(d.id, calm = new CalmAngle(3.2));
         const n = TAU / d.period, change = n * dt;
@@ -171,11 +174,38 @@ export class Stage {
         return orbit;
     }
 
+    // a moon that formed from debris stays next to where the disk was drawn, however large the planet is shown
+    bornOrbit(target, parent, dt, dtReal) {
+        const d = target.data, before = d.born.age, orbit = orbitBorn(d, dt ? dtReal : 0, dt), { age } = d.born;
+        orbit.a *= this.scale; orbit.b *= this.scale;
+        target.visible = age >= BORN;
+        if (before !== age && merged(before, age) && target.pixels > 2) this.effects.explode({ pos: target.pos, follow: target, size: target.radius() * (age >= BORN ? 1.7 : 0.8), color: '#ff9a4a', life: 4 });
+        if (before < BORN && age >= BORN) emit('born', { moon: target, parent });
+        return orbit;
+    }
+
+    // a disk of debris that is old enough starts to form a moon. only the first one, later disks fall back
+    formMoons() {
+        let changed = false;
+        for (const body of this.system.bodies) {
+            const ring = this.views.get(body.id)?.debris;
+            if (!ring || ring.age < CLUMPS_AT || !body.struck || body.moons?.includes(ring.moon)) continue;
+            if (body.moons) { ring.moon = null; continue; }
+            const [p, q] = ring.plane.map(k => [k.x, -k.z, k.y]);
+            // after an undo the disk may be older than the moon it has lost
+            ring.moon = newMoon(body, { p, q, age: ring.birth, angle: ring.moon?.born.angle, by: body.struck });
+            body.moons = [ring.moon];
+            changed = true;
+        }
+        if (changed) this.sync();
+    }
+
     // step 1: where is everything (AU)
     locate(t, dt, dtReal) {
         this.scale *= Math.exp(Math.log(settings.bodyScale / this.scale) * (1 - Math.exp(-dtReal * 5)));
         this.system.collisionScale = this.scale;
         this.system.starCollisionScale = starScale(this.scale);
+        this.formMoons();
         for (const body of this.system.bodies) { const x = this.targets.get(body.id); if (x) x.pos = body.pos; }
         for (const x of this.targets.values()) {
             if (x.kind === 'moon') {
@@ -240,9 +270,9 @@ export class Stage {
             view.group.visible = show;
             if (show) {
                 // bodies grow when they swallow others
-                const grown = x.body ? x.body.radius / x.data.radius : 1, round = x.type === 'star' || x.type === 'blackhole';
+                const grown = x.body ? x.body.radius / x.data.radius : x.data.born ? growth(x.data.born.age) : 1, round = x.type === 'star' || x.type === 'blackhole';
                 view.update({
-                    position: x.scene, scale: round ? scale : scale * grown, grown, t, dtReal, camera, pixelSize, pixelRatio: engine.pixelRatio, height: engine.height,
+                    position: x.scene, scale: round ? scale : scale * grown, grown, t, dtReal, flow: dt ? dtReal : 0, camera, pixelSize, pixelRatio: engine.pixelRatio, height: engine.height,
                     velocity: x.body ? dirToScene(x.body.vel, v) : null,
                     sunDistance: x.body && sun?.type === 'star' ? Math.hypot(...x.body.pos.map((p, i) => p - sunPos[i])) : 99,
                 });
@@ -288,5 +318,8 @@ export class Stage {
         this.strays.update(settings.strayComets && dt !== 0, dtReal, shared);
     }
 
-    jumped() { for (const c of this.calm.values()) c.snap(); for (const view of this.views.values()) view.calm?.snap(); this.trails.clear(); }
+    jumped() {
+        for (const body of this.system.bodies) this.views.get(body.id)?.heal?.(body.struck);
+        for (const c of this.calm.values()) c.snap(); for (const view of this.views.values()) view.calm?.snap(); this.trails.clear();
+    }
 }

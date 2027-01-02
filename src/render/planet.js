@@ -11,6 +11,7 @@ import { TAU } from '../sim/constants.js';
 import { Aurora } from './aurora.js';
 import { DebrisRing } from './debris.js';
 import { CalmAngle } from './calm.js';
+import { heat } from '../sim/birth.js';
 
 const SPHERES = [new SphereGeometry(1, 48, 24), new SphereGeometry(1, 160, 80)];
 const SHELL = new SphereGeometry(1, 96, 48);
@@ -63,6 +64,7 @@ export class PlanetView {
         if (data.clouds) { defines.USE_CLOUDS = 1; uniforms.uClouds = { value: blank() }; uniforms.uCloudShift = { value: 0 }; load('uClouds', data.clouds, { srgb: false, gray: true }); }
         if (data.ocean) { defines.USE_OCEAN = 1; uniforms.uOcean = { value: blank() }; load('uOcean', data.ocean, { srgb: false, gray: true }); }
         if (data.atmosphere) defines.USE_ATMOSPHERE = 1;
+        if (data.born) { defines.USE_HEAT = 1; uniforms.uHeat = { value: 1 }; }
         if (data.banded) { defines.USE_BANDS = 1; uniforms.uBands = { value: data.banded }; }
         if (data.ring) {
             defines.USE_RING = 1;
@@ -131,7 +133,7 @@ export class PlanetView {
 
     setPole(pole) { this.pole.copy(pole); }
 
-    update({ position, scale, t, dtReal, camera, pixelSize, pixelRatio, height }) {
+    update({ position, scale, grown, t, dtReal, flow = dtReal, camera, pixelSize, pixelRatio, height }) {
         const r = this.radius = this.data.radius * KM * scale;
         this.group.position.copy(position);
         if (!this.lockedTo) {
@@ -164,7 +166,8 @@ export class PlanetView {
 
         for (let i = 0; i < 4; i++) this.uniforms.uImpactAge.value[i] += dtReal;
         if (this.aurora) { this.aurora.visible = pixels > 12; this.aurora.update(this.surface, position, this.standing); }
-        if (this.debris) { this.debris.visible = pixels > 1; this.debris.update(dtReal, r, { pixelRatio: pixelRatio ?? 1, height: height ?? 800 }); }
+        if (this.debris) { this.debris.visible = pixels > 1; this.debris.update(flow, r, { pixelRatio: pixelRatio ?? 1, height: height ?? 800, planetRadius: this.data.radius * (grown ?? 1) }); }
+        if (this.uniforms.uHeat) this.uniforms.uHeat.value = heat(this.data.born.age);
         if (this.air) {
             this.air.visible = pixels > 2;
             if (this.air.visible) {
@@ -220,14 +223,23 @@ export class PlanetView {
     }
 
     // something hit this body. direction: from the centre to the impact, size: share of the radius
-    hit(direction, size) {
+    hit(direction, size, by) {
+        this.struck = by;
         const u = this.uniforms, i = this.hits = ((this.hits ?? -1) + 1) % 4, local = direction.clone().applyQuaternion(q.copy(this.surface.quaternion).invert()).normalize();
         u.uImpacts.value[i].set(local.x, local.y, local.z, Math.min(1.1, Math.max(0.12, size)));
         u.uImpactAge.value[i] = 0;
         if (size < 0.2) return;
-        this.debris?.removeFromParent(); this.debris?.material.dispose();
+        this.debris?.dispose();
         this.debris = new DebrisRing(direction);
         this.group.add(this.debris);
+    }
+
+    // the impact never happened, somebody went back in time
+    heal(struck) {
+        if (this.struck === struck) return;
+        this.struck = struck;
+        this.debris?.dispose(); this.debris = null;
+        for (const i of this.uniforms.uImpacts.value) i.set(0, 0, 0, 0);
     }
 
     setCasters(list) {
@@ -261,7 +273,7 @@ export class PlanetView {
         this.material.dispose();
         this.air?.material.dispose();
         this.aurora?.material.dispose();
-        this.debris?.material.dispose();
+        this.debris?.dispose();
         this.ring?.material.dispose();
         this.ring?.geometry.dispose();
     }

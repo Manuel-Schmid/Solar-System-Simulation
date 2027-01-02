@@ -15,7 +15,7 @@ export class Search {
     entries() {
         const { app } = this, kind = { star: 'Star', planet: 'Planet', dwarf: 'Dwarf planet', moon: 'Moon', comet: 'Comet', craft: 'Spacecraft', probe: 'Space probe', blackhole: 'Black hole' };
         return [
-            ...[...app.stage.targets.values()].map(t => ({ name: t.name, note: t.data.parent ? `Moon of ${app.stage.target(t.data.parent)?.name}` : kind[t.type], color: t.color, run: () => app.select(t.id) })),
+            ...[...app.stage.targets.values()].filter(t => t.visible || !t.data.born).map(t => ({ name: t.name, note: t.data.parent ? `Moon of ${app.stage.target(t.data.parent)?.name}` : kind[t.type], color: t.color, run: () => app.select(t.id) })),
             ...TOURS.map(t => ({ name: t.title, note: 'Tour', run: () => app.startTour(t) })),
             ...EVENTS.map(e => ({ name: e.title, note: e.date.slice(0, 4), run: () => app.visit(e) })),
             ...SCENARIOS.map(s => ({ name: s.title, note: 'What if...', run: () => app.runScenario(s) })),

@@ -29,7 +29,7 @@ npm run dev
 - **Land** on planets and moons: watch the sunrise on Mars, Jupiter above the mountains of Io, or stand under the northern lights at night
 - **Zoom out** past the edge, to the nearest stars and on until you see the whole Milky Way
 - **Explore**: guided tours and moments like the Moon landing, Halley's visits or the great conjunction, a flash of light that crosses the system at its real speed, cuts through the inside of planets, and a mode to just sit back and drift
-- **Sandbox**: change mass and speed, make stars and black holes, throw in new planets, or try one of ten "What if" experiments
+- **Sandbox**: change mass and speed, make stars and black holes, throw in new planets, or try one of ten "What if" experiments. Crash Mars into Earth and watch a new moon form from the debris
 - **Spaceship**: fly yourself, by autopilot or with a hyperspace jump, scan worlds for your logbook, shoot asteroids, race through gates around Saturn, or switch on real physics and try to reach an orbit
 - **Compare sizes**, take **photos**, show the **gravity grid**, **Lagrange points**, **constellations** and **forces**
 - There is a secret key
